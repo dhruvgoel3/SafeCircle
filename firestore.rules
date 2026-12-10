@@ -1,0 +1,109 @@
+rules_version = '2';
+
+// SafeCircle security rules.
+// The student's consent is enforced HERE, in the database, not just hidden in the UI.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function userPath() { return /databases/$(database)/documents/users/$(uid()); }
+    function hasProfile() { return signedIn() && exists(userPath()); }
+    function me() { return get(userPath()).data; }
+    function isLead() { return hasProfile() && me().role == 'lead'; }
+    function isDept() { return hasProfile() && me().role == 'dept'; }
+    function isStaff() { return isLead() || isDept(); }
+    function caseData(caseId) { return get(/databases/$(database)/documents/cases/$(caseId)).data; }
+    function ownsCase(caseId) { return signedIn() && caseData(caseId).studentUid == uid(); }
+
+    // ---------- Profiles ----------
+    // Students get a random alias. Staff accounts need the staff access code.
+    match /users/{userId} {
+      // Only the owner can read a profile (it can hold the staff code they typed).
+      allow read: if signedIn() && uid() == userId;
+      allow create: if signedIn() && uid() == userId && (
+        request.resource.data.role == 'student' ||
+        (request.resource.data.role in ['lead', 'dept']
+         && request.resource.data.staffCode == get(/databases/$(database)/documents/config/staff).data.code)
+      );
+      // Nobody can change their own role.
+      allow update: if signedIn() && uid() == userId && request.resource.data.role == resource.data.role;
+    }
+
+    // ---------- Cases ----------
+    // Readable by the student who owns it and by Circle Leads. Departments can never read a case.
+    match /cases/{caseId} {
+      allow read: if signedIn() && (resource.data.studentUid == uid() || isLead());
+
+      allow create: if signedIn()
+        && request.resource.data.studentUid == uid()
+        && request.resource.data.revealed == false
+        && request.resource.data.leadUid == null;
+
+      // Students may only change their circle, reveal themselves, or touch updatedAt.
+      // Once revealed, identity can't be hidden again by the client.
+      allow update: if isLead() || (
+        signedIn() && resource.data.studentUid == uid()
+        && request.resource.data.studentUid == resource.data.studentUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consent', 'revealed', 'identity', 'updatedAt'])
+        && (resource.data.revealed == false || request.resource.data.revealed == true)
+      );
+
+      // The story. Story-access departments may read it ONLY if the student put them in the circle.
+      match /private/{docId} {
+        allow read: if ownsCase(caseId) || isLead() || (
+          isDept()
+          && me().department in ['counselling', 'anti_ragging']
+          && caseData(caseId).consent[me().department] == true
+        );
+        allow create: if signedIn()
+          && getAfter(/databases/$(database)/documents/cases/$(caseId)).data.studentUid == uid();
+      }
+
+      // Conversation between the student and the Circle Lead only.
+      match /messages/{messageId} {
+        allow read: if ownsCase(caseId) || isLead();
+        allow create: if (ownsCase(caseId) && request.resource.data.from == 'student')
+          || (isLead() && request.resource.data.from == 'lead');
+      }
+    }
+
+    // ---------- Action cards ----------
+    // A department sees only cards addressed to it. A Circle Lead can only send a card to a
+    // team inside the student's circle, and record-touching teams need the identity revealed.
+    match /actions/{actionId} {
+      allow read: if signedIn() && (
+        isLead()
+        || resource.data.studentUid == uid()
+        || (isDept() && resource.data.department == me().department)
+      );
+
+      allow create: if isLead()
+        && caseData(request.resource.data.caseId).consent[request.resource.data.department] == true
+        && caseData(request.resource.data.caseId).studentUid == request.resource.data.studentUid
+        && (
+          !(request.resource.data.department in ['attendance', 'academics', 'hostel'])
+          || caseData(request.resource.data.caseId).revealed == true
+        );
+
+      allow update: if isLead() || (
+        isDept()
+        && resource.data.department == me().department
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'doneBy'])
+      );
+    }
+
+    // ---------- Server-only configuration ----------
+    // Holds the staff access code. Rules can read it; no client can read or write it.
+    match /config/{docId} {
+      allow read, write: if false;
+    }
+
+    // ---------- Access log ----------
+    // Staff write an entry whenever they open something; the student can read their own log.
+    match /accessLog/{logId} {
+      allow read: if signedIn() && (isLead() || resource.data.studentUid == uid());
+      allow create: if isStaff() && request.resource.data.actorUid == uid();
+    }
+  }
+}
