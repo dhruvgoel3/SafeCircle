@@ -14,11 +14,20 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
-  throw new Error("Firebase config missing. Copy .env.example to .env.local and fill in your Firebase web app values.");
+export const firebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+
+if (!firebaseConfigured) {
+  const msg =
+    "Firebase config missing. Locally: copy .env.example to .env.local. On Vercel: add the NEXT_PUBLIC_FIREBASE_* variables in Project Settings > Environment Variables, then redeploy.";
+  // Don't break the build (pages are pre-rendered on the server); fail loudly in the browser instead.
+  if (typeof window !== "undefined") throw new Error(msg);
+  console.warn(msg);
 }
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+// Placeholders only let the server pre-render without config; no request is made with them.
+const app = getApps().length
+  ? getApp()
+  : initializeApp(firebaseConfigured ? firebaseConfig : { ...firebaseConfig, apiKey: "build-placeholder", projectId: "build-placeholder" });
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
