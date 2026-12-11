@@ -178,9 +178,9 @@ export default function LeadCase() {
           <div className="flex border-b border-line px-3" role="tablist">
             {(
               [
-                ["actions", "Action cards", ListChecks, actions.length],
-                ["chat", "Conversation", MessagesSquare, 0],
-                ["log", "Access log", ScrollText, logs.length],
+                ["actions", "Tasks", ListChecks, actions.length],
+                ["chat", "Chat", MessagesSquare, 0],
+                ["log", "Who viewed", ScrollText, logs.length],
               ] as const
             ).map(([k, label, Icon, n]) => (
               <button

@@ -83,7 +83,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
       </header>
-      <main className="mx-auto max-w-page px-5 py-10 sm:px-8">{children}</main>
+      <main className="mx-auto max-w-page px-5 pb-28 pt-10 sm:px-8">{children}</main>
     </div>
   );
 }

@@ -67,7 +67,7 @@ export default function StaffShell({ nav, children }: { nav: { href: string; lab
         </div>
       </header>
 
-      <main className="min-w-0 px-5 py-8 sm:px-10 lg:py-12">{children}</main>
+      <main className="min-w-0 px-5 pb-28 pt-8 sm:px-10 lg:pt-12">{children}</main>
     </div>
   );
 }

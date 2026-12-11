@@ -108,7 +108,7 @@ export default function LeadHome() {
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">Good to see you, {profile?.name?.split(" ").slice(-1)[0]}</p>
+          <p className="eyebrow">Good to see you, {profile?.name?.replace(/^(Ms|Mr|Mrs|Dr|Prof)\.?\s+/, "").split(" ")[0]}</p>
           <h1 className="mt-2 text-[44px] sm:text-[52px]">Cases</h1>
         </div>
         <p className="max-w-[44ch] text-[14.5px] text-ink-soft">Students who reached out. Urgent and unassigned cases rise to the top, so nobody waits in silence.</p>

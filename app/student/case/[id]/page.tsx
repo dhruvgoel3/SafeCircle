@@ -42,6 +42,15 @@ function Promise24({ c }: { c: CaseDoc }) {
         A Circle Lead reached you in <strong className="font-semibold">{duration(first - created)}</strong>
       </p>
     );
+  if (c.leadName)
+    return (
+      <p className="flex items-center gap-2 text-[14px]">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-lime">
+          <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+        </span>
+        <strong className="font-semibold">{c.leadName}</strong> is looking after your case
+      </p>
+    );
   const left = created + 24 * 3600e3 - now;
   return (
     <p className="flex items-center gap-2 text-[14px]">
