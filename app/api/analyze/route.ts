@@ -4,7 +4,10 @@ import { CATALOG, Plan, ruleBasedPlan, sanitizePlan } from "@/lib/plan";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+
+// Vercel: allow enough time for the model; we give up on it after 20 s and use the offline planner.
+export const maxDuration = 30;
 
 /** Only signed-in SafeCircle users may call the AI (protects the key from abuse). */
 async function verifyUser(idToken: string | undefined) {
@@ -92,9 +95,10 @@ export async function POST(req: Request) {
       const prompt = addition
         ? `Original story:\n"""${story}"""\n\nThe student has now added:\n"""${addition}"""\n\nTasks already planned (do not repeat these kinds): ${existingKinds.join(", ") || "none"}.\nReturn ONLY the new teams/tasks the addition requires (an empty departments list is fine), an updated risk, and a summary that tells the student what changed.`
         : `Student's story:\n"""${story}"""`;
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${key}`, {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        signal: AbortSignal.timeout(20000),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM }] },
           contents: [{ role: "user", parts: [{ text: prompt }] }],
