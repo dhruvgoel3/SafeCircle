@@ -23,7 +23,7 @@ export default function Tracker({ c, actions }: { c: CaseDoc; actions: ActionDoc
 
   const top = [
     { key: "rx", icon: Check, title: "Story received", detail: `Case ${c.code}`, when: c.createdAt, done: true },
-    { key: "plan", icon: Sparkles, title: "Plan confirmed by you", detail: `${actions.filter((a) => a.status !== "cancelled").length} tasks, sent in one go`, when: c.confirmedAt, done: true },
+    { key: "plan", icon: Sparkles, title: "Plan confirmed by you", detail: c.plan ? `${c.plan.departments.reduce((n, d) => n + d.tasks.length, 0)} tasks, sent in one go` : "Tasks sent", when: c.confirmedAt, done: true },
     ...(c.leadName ? [{ key: "lead", icon: UserRound, title: `${c.leadName} joined your case`, detail: "Wellbeing lead", when: c.firstContactAt, done: true }] : []),
   ];
 

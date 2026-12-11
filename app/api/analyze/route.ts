@@ -127,5 +127,14 @@ export async function POST(req: Request) {
         .filter((d) => d.tasks.length > 0),
     };
   }
+  if (addition && plan.engine === "rules") {
+    const n = plan.departments.reduce((x, d) => x + d.tasks.length, 0);
+    plan = {
+      ...plan,
+      summary: n
+        ? `We read what you added and found ${n} new task${n > 1 ? "s" : ""} for ${plan.departments.length} team${plan.departments.length > 1 ? "s" : ""}. Everything already on your case stays as it is.`
+        : "We read what you added. Your existing tasks already cover it, so nothing new is needed.",
+    };
+  }
   return NextResponse.json({ plan });
 }

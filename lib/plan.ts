@@ -107,6 +107,8 @@ export const HIGH_RISK_WORDS = [
   "self harm",
   "self-harm",
   "not safe",
+  "don't feel safe",
+  "do not feel safe",
   "unsafe",
   "beat me",
   "threatened to",
@@ -114,10 +116,16 @@ export const HIGH_RISK_WORDS = [
   "knife",
 ];
 
+/** Short words must match whole words ("fee" must not match "feel"); longer ones match as stems. */
+function has(text: string, w: string) {
+  if (w.length > 4 || w.includes(" ")) return text.includes(w);
+  return new RegExp(`\\b${w}\\b`).test(text);
+}
+
 export function ruleBasedPlan(story: string): Plan {
-  const t = story.toLowerCase();
-  const tags = (Object.keys(WORDS) as TagId[]).filter((k) => WORDS[k].some((w) => t.includes(w)));
-  const high = HIGH_RISK_WORDS.some((w) => t.includes(w));
+  const t = story.toLowerCase().replace(/[’']/g, "'");
+  const tags = (Object.keys(WORDS) as TagId[]).filter((k) => WORDS[k].some((w) => has(t, w)));
+  const high = HIGH_RISK_WORDS.some((w) => has(t, w));
   const risk: Risk = high ? "high" : tags.includes("ragging") ? "medium" : "low";
   const deps: PlanDept[] = [];
   const add = (dept: DeptId, reason: string, tasks: PlanTask[]) => deps.push({ dept, reason, tasks });

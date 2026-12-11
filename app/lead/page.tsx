@@ -28,6 +28,7 @@ export default function LeadOverview() {
 
   // Story to first task: how fast help actually starts.
   const starts = cases
+    .filter((c) => c.plan)
     .map((c) => {
       const a = toDate(c.createdAt)?.getTime();
       const t = actions
@@ -46,7 +47,7 @@ export default function LeadOverview() {
   const maxTag = Math.max(1, ...tagCounts.map((x) => x.n));
 
   const activity = [
-    ...cases.map((c) => ({ at: toDate(c.confirmedAt ?? c.createdAt)?.getTime() ?? 0, text: `SafeCircle AI planned ${c.alias}'s case`, sub: c.summary ?? c.title, href: `/lead/case/${c.id}`, done: false })),
+    ...cases.filter((c) => c.plan).map((c) => ({ at: toDate(c.confirmedAt ?? c.createdAt)?.getTime() ?? 0, text: `SafeCircle AI planned ${c.alias}'s case`, sub: c.summary ?? c.title, href: `/lead/case/${c.id}`, done: false })),
     ...actions
       .filter((a) => a.status === "done")
       .map((a) => ({ at: toDate(a.doneAt)?.getTime() ?? 0, text: `${circleById(a.department)?.name} completed a task`, sub: a.title, href: `/lead/case/${a.caseId}`, done: true })),
