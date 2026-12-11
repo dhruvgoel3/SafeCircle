@@ -342,7 +342,8 @@ export class DailyLimitError extends Error {}
 /** Creates the case and stamps the daily limit in one atomic write. The rules refuse a second new case within 24 hours. */
 export async function createCaseV2(input: { uid: string; alias: string; story: string }) {
   const code = makeCode();
-  const firstLine = input.story.trim().split(/[.\n!?]/)[0].slice(0, 90);
+  const line = input.story.trim().split(/[.\n!?]/)[0];
+  const firstLine = line.length > 90 ? `${line.slice(0, 88).replace(/\s+\S*$/, "")}…` : line;
   const ref = doc(collection(db, "cases"));
   const batch = writeBatch(db);
   batch.set(ref, {
