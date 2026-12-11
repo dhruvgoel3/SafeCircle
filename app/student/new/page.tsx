@@ -58,9 +58,9 @@ export default function NewCase() {
   const inCircle = CIRCLE.filter((m) => consent[m.id]);
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-5xl animate-rise">
       <Link href="/student" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-soft hover:text-ink">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> My space
+        <ArrowLeft className="h-4 w-4" aria-hidden /> Overview
       </Link>
 
       {/* progress */}
@@ -139,7 +139,7 @@ export default function NewCase() {
             We suggested a circle from what you wrote. Tap anyone to add or remove them. You can change this any time from your case page.
           </p>
           <div className="mt-8 grid items-start gap-8 lg:grid-cols-[420px_1fr]">
-            <div className="panel flex justify-center p-6 lg:sticky lg:top-24">
+            <div className="panel flex justify-center p-6 lg:sticky lg:top-12">
               <CircleViz consent={consent} onToggle={toggle} />
             </div>
             <div>

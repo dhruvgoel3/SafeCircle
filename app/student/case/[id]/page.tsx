@@ -9,7 +9,7 @@ import Chat from "@/components/Chat";
 import Tracker from "@/components/Tracker";
 import Resources from "@/components/Resources";
 import { Badge, ErrorNote, Spinner, TagChip } from "@/components/ui";
-import { revealIdentity, updateConsent, useCaseActionsForStudent, useLiveDoc, useLogsForStudent } from "@/lib/data";
+import { markSeen, revealIdentity, updateConsent, useCaseActionsForStudent, useLiveDoc, useLogsForStudent, useMessages } from "@/lib/data";
 import { useAuth } from "@/lib/auth";
 import { CIRCLE, DeptId } from "@/lib/constants";
 import { cx, formatDate, toDate } from "@/lib/helpers";
@@ -75,9 +75,18 @@ export default function StudentCase() {
   const [tab, setTab] = useState<Tab>("chat");
   const [welcome, setWelcome] = useState(false);
 
+  const { items: msgs } = useMessages(id);
+
   useEffect(() => {
-    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("welcome")) setWelcome(true);
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("welcome")) setWelcome(true);
+    const t = q.get("tab") as Tab | null;
+    if (t && ["chat", "circle", "log", "identity"].includes(t)) setTab(t);
   }, []);
+
+  useEffect(() => {
+    if (tab === "chat") markSeen(id);
+  }, [tab, id, msgs.length]);
 
   if (loading) return <Spinner />;
   if (!c) return <p className="text-ink-soft">This case doesn&rsquo;t exist or isn&rsquo;t yours.</p>;
@@ -92,8 +101,8 @@ export default function StudentCase() {
 
   return (
     <div>
-      <Link href="/student" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-soft hover:text-ink">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> My space
+      <Link href="/student/cases" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-soft hover:text-ink">
+        <ArrowLeft className="h-4 w-4" aria-hidden /> My cases
       </Link>
 
       {welcome && (
@@ -130,8 +139,8 @@ export default function StudentCase() {
         </div>
       </header>
 
-      <div className="mt-10 grid items-start gap-10 lg:grid-cols-[360px_minmax(0,1fr)]">
-        <div className="space-y-10 lg:sticky lg:top-24">
+      <div className="mt-10 grid items-start gap-10 animate-rise lg:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="space-y-10 lg:sticky lg:top-12">
           <section aria-labelledby="where">
             <h2 id="where" className="mb-5 text-[20px] font-medium">
               Where your help is
@@ -160,7 +169,7 @@ export default function StudentCase() {
               </button>
             ))}
           </div>
-          <div className="p-6 sm:p-7">
+          <div key={tab} className="p-6 animate-fade-in sm:p-7">
             {tab === "chat" && (
               <Chat
                 caseId={c.id}

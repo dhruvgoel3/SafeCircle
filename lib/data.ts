@@ -271,6 +271,9 @@ export const useCaseActionsForStudent = (caseId?: string, uid?: string) =>
 export const useCaseActionsForLead = (caseId?: string, enabled?: boolean) =>
   useLive<ActionDoc>(() => (caseId && enabled ? query(collection(db, "actions"), where("caseId", "==", caseId)) : null), [caseId, enabled]);
 
+export const useMyActions = (uid?: string) =>
+  useLive<ActionDoc>(() => (uid ? query(collection(db, "actions"), where("studentUid", "==", uid)) : null), [uid]);
+
 export const useAllActions = (enabled: boolean) =>
   useLive<ActionDoc>(() => (enabled ? query(collection(db, "actions")) : null), [enabled]);
 
@@ -288,3 +291,61 @@ export const useLogsForStudent = (caseId?: string, uid?: string) =>
 
 export const useLogsForLead = (caseId?: string, enabled?: boolean) =>
   useLive<LogDoc>(() => (caseId && enabled ? query(collection(db, "accessLog"), where("caseId", "==", caseId)) : null), [caseId, enabled]);
+
+/* ---------- Unread messages (per device) ---------- */
+
+const SEEN_EVENT = "sc-seen";
+
+export function markSeen(caseId: string) {
+  try {
+    localStorage.setItem(`seen-msgs-${caseId}`, String(Date.now()));
+    window.dispatchEvent(new Event(SEEN_EVENT));
+  } catch {}
+}
+
+function lastSeen(caseId: string) {
+  try {
+    return Number(localStorage.getItem(`seen-msgs-${caseId}`) ?? 0);
+  } catch {
+    return 0;
+  }
+}
+
+export interface InboxEntry {
+  caseId: string;
+  last?: MessageDoc;
+  unread: number;
+  count: number;
+}
+
+/** Live last-message + unread count for each case, from the point of view of `me`. */
+export function useInbox(caseIds: string[], me: "student" | "lead") {
+  const [msgs, setMsgs] = useState<Record<string, MessageDoc[]>>({});
+  const [tick, setTick] = useState(0);
+  const key = caseIds.join(",");
+
+  useEffect(() => {
+    const unsubs = caseIds.map((id) =>
+      onSnapshot(query(collection(db, "cases", id, "messages"), orderBy("at", "asc")), (snap) =>
+        setMsgs((m) => ({ ...m, [id]: snap.docs.map((d) => ({ id: d.id, ...(d.data({ serverTimestamps: "estimate" }) as any) })) }))
+      )
+    );
+    return () => unsubs.forEach((u) => u());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  useEffect(() => {
+    const on = () => setTick((t) => t + 1);
+    window.addEventListener(SEEN_EVENT, on);
+    return () => window.removeEventListener(SEEN_EVENT, on);
+  }, []);
+
+  const entries: InboxEntry[] = caseIds.map((id) => {
+    const list = msgs[id] ?? [];
+    const seen = lastSeen(id);
+    const unread = list.filter((m) => m.from !== me && (m.at?.toMillis?.() ?? 0) > seen).length;
+    return { caseId: id, last: list[list.length - 1], unread, count: list.length };
+  });
+  void tick;
+  return { entries, totalUnread: entries.reduce((s, e) => s + e.unread, 0) };
+}

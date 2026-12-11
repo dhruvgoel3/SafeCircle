@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { Auth, browserLocalPersistence, browserSessionPersistence, getAuth, initializeAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 // Values come from .env.local (never committed). See .env.example.
@@ -29,5 +29,16 @@ const app = getApps().length
   ? getApp()
   : initializeApp(firebaseConfigured ? firebaseConfig : { ...firebaseConfig, apiKey: "build-placeholder", projectId: "build-placeholder" });
 
-export const auth = getAuth(app);
+// In presentation mode each browser tab keeps its own sign-in, so the student, the Circle Lead and a
+// department can be open side by side. Real use keeps the normal shared, persistent sign-in.
+const perTab = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+function makeAuth(): Auth {
+  if (typeof window === "undefined") return getAuth(app);
+  try {
+    return initializeAuth(app, { persistence: perTab ? browserSessionPersistence : browserLocalPersistence });
+  } catch {
+    return getAuth(app);
+  }
+}
+export const auth = makeAuth();
 export const db = getFirestore(app);

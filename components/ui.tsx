@@ -5,6 +5,7 @@ import { ReactNode } from "react";
 import { cx, initials } from "@/lib/helpers";
 import { TAGS, TagId, HELPLINES } from "@/lib/constants";
 import { Phone, Loader2 } from "lucide-react";
+import { CountUp } from "./Motion";
 
 export function Logo({ href = "/", tone = "dark" }: { href?: string; tone?: "dark" | "light" }) {
   const ink = tone === "dark" ? "#11110D" : "#FFFFFF";
@@ -116,9 +117,11 @@ export function ErrorNote({ children }: { children: ReactNode }) {
 
 export function Stat({ label, value, note, tone }: { label: string; value: ReactNode; note?: string; tone?: "alarm" | "amber" }) {
   return (
-    <div className="bg-paper px-6 py-5">
+    <div className="bg-paper px-6 py-5 transition-colors hover:bg-[#efefea]">
       <p className="text-[13px] font-semibold tracking-airy text-ink-soft">{label}</p>
-      <p className={cx("mt-2 text-[40px] font-light leading-none", tone === "alarm" ? "text-alarm" : tone === "amber" ? "text-amber" : "text-ink")}>{value}</p>
+      <p className={cx("mt-2 text-[40px] font-light leading-none", tone === "alarm" ? "text-alarm" : tone === "amber" ? "text-amber" : "text-ink")}>
+        {typeof value === "number" ? <CountUp value={value} /> : value}
+      </p>
       {note && <p className="mt-2 text-[12.5px] text-ink-faint">{note}</p>}
     </div>
   );

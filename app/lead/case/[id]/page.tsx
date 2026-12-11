@@ -51,9 +51,9 @@ export default function LeadCase() {
   const display = c.revealed && c.identity ? c.identity.name : c.alias;
 
   return (
-    <div className="mx-auto max-w-page">
-      <Link href="/lead" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-soft hover:text-ink">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> All cases
+    <div className="animate-rise">
+      <Link href="/lead/cases" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-soft hover:text-ink">
+        <ArrowLeft className="h-4 w-4" aria-hidden /> Case queue
       </Link>
 
       <header className="mt-6 flex flex-wrap items-end justify-between gap-6 border-b border-line pb-8">
@@ -198,7 +198,7 @@ export default function LeadCase() {
               </button>
             ))}
           </div>
-          <div className="p-6">
+          <div key={tab} className="p-6 animate-fade-in">
             {tab === "actions" && <ActionsPanel c={c} actions={actions} by={profile.name ?? "Circle Lead"} canAct={mine} />}
             {tab === "chat" && (
               <Chat

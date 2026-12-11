@@ -75,10 +75,41 @@ const config: Config = {
           "0%": { opacity: "0", transform: "translateY(4px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
         },
+        "rise": {
+          "0%": { opacity: "0", transform: "translateY(14px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+        "slide-in": {
+          "0%": { opacity: "0", transform: "translateX(24px)" },
+          "100%": { opacity: "1", transform: "translateX(0)" },
+        },
+        "pop": {
+          "0%": { transform: "scale(0.85)" },
+          "60%": { transform: "scale(1.08)" },
+          "100%": { transform: "scale(1)" },
+        },
+        "pulse-ring": {
+          "0%": { boxShadow: "0 0 0 0 rgba(209,244,112,0.9)" },
+          "100%": { boxShadow: "0 0 0 12px rgba(209,244,112,0)" },
+        },
+        "grow-x": {
+          "0%": { transform: "scaleX(0)" },
+          "100%": { transform: "scaleX(1)" },
+        },
+        "spin-slow": {
+          "0%": { transform: "rotate(0deg)" },
+          "100%": { transform: "rotate(360deg)" },
+        },
       },
       animation: {
         "ring-in": "ring-in 600ms cubic-bezier(.2,.8,.2,1) both",
         "fade-in": "fade-in 280ms ease-out both",
+        rise: "rise 520ms cubic-bezier(.2,.8,.2,1) both",
+        "slide-in": "slide-in 420ms cubic-bezier(.2,.8,.2,1) both",
+        pop: "pop 360ms cubic-bezier(.2,.8,.2,1) both",
+        "pulse-ring": "pulse-ring 1.6s ease-out infinite",
+        "grow-x": "grow-x 900ms cubic-bezier(.2,.8,.2,1) both",
+        "spin-slow": "spin-slow 60s linear infinite",
       },
     },
   },

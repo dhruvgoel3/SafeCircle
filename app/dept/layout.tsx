@@ -1,13 +1,42 @@
 "use client";
 
-import { ListChecks } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CheckCheck, ListChecks } from "lucide-react";
 import RoleGuard from "@/components/RoleGuard";
-import StaffShell from "@/components/StaffShell";
+import DashShell from "@/components/DashShell";
+import { useAuth } from "@/lib/auth";
+import { useDeptActions } from "@/lib/data";
+import { circleById } from "@/lib/constants";
 
 export default function DeptLayout({ children }: { children: React.ReactNode }) {
   return (
     <RoleGuard role="dept">
-      <StaffShell nav={[{ href: "/dept", label: "Action cards", icon: ListChecks }]}>{children}</StaffShell>
+      <Shell>{children}</Shell>
     </RoleGuard>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  const { profile, logout } = useAuth();
+  const router = useRouter();
+  const { items } = useDeptActions(profile?.department);
+  const open = items.filter((a) => a.status === "open").length;
+  const done = items.length - open;
+  return (
+    <DashShell
+      tone="staff"
+      person={profile?.name ?? "Department"}
+      role={circleById(profile?.department ?? "")?.name ?? "Department"}
+      onSignOut={async () => {
+        await logout();
+        router.replace("/staff");
+      }}
+      nav={[
+        { href: "/dept", label: "To do", icon: ListChecks, badge: open, exact: true },
+        { href: "/dept/done", label: "Completed", icon: CheckCheck, badge: done },
+      ]}
+    >
+      {children}
+    </DashShell>
   );
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Loader2, Minus } from "lucide-react";
 import { Avatar, ErrorNote, Logo, friendlyAuthError } from "@/components/ui";
+import { Reveal } from "@/components/Motion";
 import { DEMO_ACCOUNTS, DEMO_MODE, DemoKey, enterAs } from "@/lib/demo";
 import { cx } from "@/lib/helpers";
 
@@ -153,8 +154,8 @@ export default function Journey() {
 
       <section className="px-5 pb-16 pt-16 sm:px-8 sm:pt-24">
         <div className="mx-auto max-w-page">
-          <p className="eyebrow">The SafeCircle journey</p>
-          <h1 className="mt-4 max-w-[17ch] text-[46px] sm:text-[64px] lg:text-[74px]">One student. One story. Every door opens.</h1>
+          <p className="eyebrow animate-rise">The SafeCircle journey</p>
+          <h1 className="mt-4 animate-rise [animation-delay:80ms] max-w-[17ch] text-[46px] sm:text-[64px] lg:text-[74px]">One student. One story. Every door opens.</h1>
           <p className="mt-6 max-w-[60ch] text-[18px] leading-relaxed text-ink-soft">
             Follow Dhruv, a second-year being ragged in his hostel, from the moment he decides to ask for help to the moment he sees every task done. Each step shows the
             innovation behind it and the problem it solves.
@@ -199,7 +200,7 @@ export default function Journey() {
               const a = DEMO_ACCOUNTS.find((x) => x.key === s.who)!;
               const id = `step-${i}`;
               return (
-                <li key={id} className="grid gap-5 border-b border-line py-8 md:grid-cols-[72px_minmax(0,1fr)_minmax(0,1fr)_200px] md:gap-8">
+                <Reveal as="li" key={id} className="grid gap-5 border-b border-line py-8 md:grid-cols-[72px_minmax(0,1fr)_minmax(0,1fr)_200px] md:gap-8">
                   <span className="text-[40px] font-light leading-none">{String(i + 1).padStart(2, "0")}</span>
                   <div>
                     <span
@@ -227,7 +228,7 @@ export default function Journey() {
                       </button>
                     )}
                   </div>
-                </li>
+                </Reveal>
               );
             })}
           </ol>
@@ -241,9 +242,9 @@ export default function Journey() {
           <h2 id="innov" className="display mt-3 max-w-[24ch] text-[36px] sm:text-[48px]">
             Existing tools give staff the full view. SafeCircle gives the student the key.
           </h2>
-          <ul className="mt-12 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="stagger mt-12 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">
             {INNOVATIONS.map(([t, d], i) => (
-              <li key={t} className={cx("p-7", i === 1 ? "bg-lime" : "bg-white")}>
+              <li key={t} className={cx("p-7 transition-colors", i === 1 ? "bg-lime" : "bg-white hover:bg-[#fafaf8]")}>
                 <p className="text-[13px] font-semibold text-ink-faint">{String(i + 1).padStart(2, "0")}</p>
                 <h3 className="mt-6 text-[21px] font-medium">{t}</h3>
                 <p className={cx("mt-2 text-[14.5px] leading-relaxed", i === 1 ? "text-ink" : "text-ink-soft")}>{d}</p>
@@ -308,7 +309,11 @@ export default function Journey() {
               Step into any role.
             </h2>
             <p className="mt-3 max-w-[60ch] text-ink-soft">Every account follows the same security rules as a real user. The Viewing as button on every screen switches role in one click.</p>
-            <ul className="mt-10 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
+            <p className="mt-4 max-w-[64ch] border-l-2 border-lime bg-white px-4 py-3 text-[14.5px]">
+              <strong className="font-semibold">Presenting tip:</strong> each browser tab keeps its own sign-in. Open the student in one tab and the Circle Lead in another, and
+              watch a new case appear on the lead&rsquo;s screen the moment the student sends it.
+            </p>
+            <ul className="stagger mt-10 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
               {DEMO_ACCOUNTS.map((a) => (
                 <li key={a.key}>
                   <button onClick={() => go(a.key)} disabled={!!busy} className="flex h-full w-full flex-col items-start bg-white p-6 text-left hover:bg-[#fafaf8] disabled:opacity-60">

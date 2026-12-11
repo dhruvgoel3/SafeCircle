@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Check, EyeOff, KeyRound, ListChecks, ScrollText } from "lucide-react";
 import CircleViz from "@/components/CircleViz";
 import { CrisisPanel, Logo } from "@/components/ui";
+import { CountUp, Reveal } from "@/components/Motion";
 import { useAuth, homeFor } from "@/lib/auth";
 import { DEMO_MODE } from "@/lib/demo";
 
@@ -57,13 +58,13 @@ export default function Landing() {
 
       {/* hero */}
       <section className="px-5 pb-0 pt-16 text-center sm:px-8 sm:pt-24">
-        <p className="eyebrow">Student wellbeing, joined up</p>
-        <h1 className="mx-auto mt-5 max-w-[16ch] text-[46px] sm:text-[64px] lg:text-[74px]">Tell it once. Choose who&rsquo;s in your circle.</h1>
-        <p className="mx-auto mt-6 max-w-[58ch] text-[18px] leading-relaxed text-ink-soft">
+        <p className="eyebrow animate-rise">Student wellbeing, joined up</p>
+        <h1 className="mx-auto mt-5 max-w-[16ch] animate-rise text-[46px] [animation-delay:80ms] sm:text-[64px] lg:text-[74px]">Tell it once. Choose who&rsquo;s in your circle.</h1>
+        <p className="mx-auto mt-6 max-w-[58ch] animate-rise text-[18px] leading-relaxed text-ink-soft [animation-delay:160ms]">
           A private way to ask your university for help. Start without your name, share your story one time, and decide which teams can read it and which
           only get a task.
         </p>
-        <div className="mt-9 flex flex-wrap justify-center gap-3">
+        <div className="mt-9 flex animate-rise flex-wrap justify-center gap-3 [animation-delay:240ms]">
           <Link href="/start" className="btn-primary px-7 py-3.5 text-[16px]">
             Get support privately
           </Link>
@@ -77,7 +78,7 @@ export default function Landing() {
       {/* product embed */}
       <section className="relative mt-16 px-5 sm:px-8">
         <div className="absolute inset-x-0 bottom-0 top-1/3 bg-paper" aria-hidden />
-        <div className="relative mx-auto max-w-[1040px] overflow-hidden rounded-xl border border-ink/15 bg-white">
+        <div className="relative mx-auto max-w-[1040px] animate-rise overflow-hidden rounded-xl border border-ink/15 bg-white [animation-delay:320ms]">
           <div className="flex items-center gap-2 border-b border-line px-5 py-3">
             <span className="h-2.5 w-2.5 rounded-full bg-ink/15" />
             <span className="h-2.5 w-2.5 rounded-full bg-ink/15" />
@@ -92,7 +93,7 @@ export default function Landing() {
                 <span className="chip border border-line-strong">Attendance</span>
               </div>
               <p className="mt-4 text-[22px] font-light leading-snug">Seniors in Block C have been ragging me for three weeks</p>
-              <ol className="mt-6 space-y-4">
+              <ol className="stagger mt-6 space-y-4">
                 {[
                   ["Case received", "Only you and your Circle Lead can open it", true],
                   ["Ms. Anjali Sharma is your Circle Lead", "Picked up in 2 hours", true],
@@ -129,7 +130,7 @@ export default function Landing() {
 
       {/* problem */}
       <section className="bg-paper px-5 pb-24 pt-20 sm:px-8">
-        <div className="mx-auto max-w-page">
+        <Reveal className="mx-auto max-w-page">
           <div className="rounded-3xl bg-forest px-8 py-12 text-white sm:px-14">
             <p className="text-[14px] font-semibold tracking-airy text-white/70">The problem universities face</p>
             <h2 className="display mt-3 max-w-[24ch] text-[34px] text-white sm:text-[44px]">A wellbeing crisis nobody can fully see.</h2>
@@ -140,13 +141,13 @@ export default function Landing() {
                 ["3 weeks", "typical wait for a first appointment"],
               ].map(([n, l]) => (
                 <div key={n} className="border-t border-white/20 pt-5">
-                  <dt className="text-[52px] font-light leading-none text-lime">{n}</dt>
+                  <dt className="text-[52px] font-light leading-none text-lime">{n === "40%" ? <CountUp value={40} suffix="%" duration={1400} /> : n === "12" ? <CountUp value={12} duration={1400} /> : n}</dt>
                   <dd className="mt-3 text-[15px] text-white/80">{l}</dd>
                 </div>
               ))}
             </dl>
           </div>
-        </div>
+        </Reveal>
       </section>
 
       {/* how */}
@@ -154,14 +155,14 @@ export default function Landing() {
         <div className="mx-auto max-w-page">
           <p className="eyebrow">How it works</p>
           <h2 className="display mt-3 max-w-[22ch] text-[36px] sm:text-[48px]">Four steps from &ldquo;I&rsquo;m not okay&rdquo; to real help.</h2>
-          <ol className="mt-12 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
+          <Reveal><ol className="mt-12 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
             {[
               [EyeOff, "Start privately", "No email needed. Staff only ever see a name like “Quiet Falcon” until you choose otherwise."],
               [ScrollText, "Tell your story once", "Write it the way it comes. SafeCircle spots what it involves and suggests who can help."],
               [KeyRound, "Choose your circle", "Switch each team on or off. Some can read your story; others only ever receive a task."],
               [ListChecks, "Watch it get done", "One Circle Lead coordinates. You see every task finish, and every time someone opens your case."],
             ].map(([Icon, t, d]: any, i) => (
-              <li key={t} className="bg-white p-7">
+              <li key={t} className="group bg-white p-7 transition-colors hover:bg-lime">
                 <div className="flex items-center justify-between">
                   <Icon className="h-5 w-5" aria-hidden />
                   <span className="text-[13px] font-semibold text-ink-faint">{i + 1}</span>
@@ -170,7 +171,7 @@ export default function Landing() {
                 <p className="mt-2 text-[14.5px] leading-relaxed text-ink-soft">{d}</p>
               </li>
             ))}
-          </ol>
+          </ol></Reveal>
         </div>
       </section>
 
@@ -179,19 +180,19 @@ export default function Landing() {
         <div className="mx-auto max-w-page">
           <p className="eyebrow">One case, three views</p>
           <h2 className="display mt-3 max-w-[24ch] text-[36px] sm:text-[48px]">Each person sees only what they need to act.</h2>
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
+          <Reveal className="mt-12 grid gap-6 md:grid-cols-3">
             {[
               ["The student", "Their story, a live tracker and every view of their case.", "“Seniors in Block C have been ragging me for three weeks. I stopped going to morning classes…”"],
               ["The Circle Lead", "The story as the student allowed it, and the tools to coordinate.", "Steady River, identity sealed. Ragging, Attendance. New action card for the attendance office."],
               ["The attendance office", "One task. No story, no reason, nothing to gossip about.", "Roll 2241. Hold attendance penalty while a support case is active. Mark done."],
             ].map(([who, sees, sample]) => (
-              <article key={who} className="bg-white p-7">
+              <article key={who} className="lift bg-white p-7">
                 <h3 className="text-[22px] font-light">{who}</h3>
                 <p className="mt-2 min-h-[48px] text-[14.5px] text-ink-soft">{sees}</p>
                 <p className="mt-6 border-l-2 border-lime pl-4 text-[14px] leading-relaxed text-ink">{sample}</p>
               </article>
             ))}
-          </div>
+          </Reveal>
           <div className="mt-10 flex flex-wrap gap-3">
             <Link href="/journey" className="btn-dark">
               Walk through the full journey

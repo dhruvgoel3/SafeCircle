@@ -36,7 +36,7 @@ export default function Tracker({ c, actions }: { c: CaseDoc; actions: ActionDoc
   if (c.status === "resolved") steps.push({ key: "resolved", title: "Case resolved", detail: "You can still message your Circle Lead any time.", done: true });
 
   return (
-    <ol className="relative">
+    <ol className="stagger relative">
       {steps.map((s, i) => {
         const last = i === steps.length - 1;
         return (
