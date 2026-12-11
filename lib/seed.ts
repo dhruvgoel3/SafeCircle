@@ -6,7 +6,7 @@
  * Students tell their story once, SafeCircle AI turns it into tasks, departments act, and the
  * human wellbeing lead steps in only where a person is needed. Timestamps are spread over the past days.
  */
-import { addDoc, collection, doc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { auth, db } from "./firebase";
 import { DEMO_PASSWORD, enterAs } from "./demo";
@@ -303,18 +303,24 @@ export async function seedDemoData(log: (s: string) => void) {
   const actionIds: { id: string; a: Act; c: (typeof created)[number] }[] = [];
   for (const c of created) {
     const { s, caseId } = c;
+    // Idempotent: tasks are matched by kind, so a run that stopped half-way can be finished.
     const already = await getDocs(query(collection(db, "actions"), where("caseId", "==", caseId)));
-    if (!already.empty) continue;
+    const existing = new Map(already.docs.map((d) => [d.data().kind as string, d.id]));
+    if (s.actions.every((a) => existing.has(a.kind))) {
+      s.actions.forEach((a) => actionIds.push({ id: existing.get(a.kind)!, a, c }));
+      continue;
+    }
+    const firstRun = already.empty;
     const lastH = Math.min(...[...s.messages.map((m) => m.h), ...s.actions.map((a) => a.doneH ?? a.h), s.resolvedH ?? 9999]);
     await updateDoc(doc(db, "cases", caseId), {
       ...(s.leadTakesH !== undefined ? { leadUid, leadName, firstContactAt: ago(s.leadTakesH) } : {}),
       status: s.resolvedH !== undefined ? "resolved" : "active",
       updatedAt: ago(lastH),
     });
-    for (const m of s.messages.filter((m) => m.from === "lead")) {
+    for (const m of firstRun ? s.messages.filter((m) => m.from === "lead") : []) {
       await addDoc(collection(db, "cases", caseId, "messages"), { from: "lead", senderName: leadName, text: m.text, at: ago(m.h) });
     }
-    if (s.leadTakesH !== undefined) {
+    if (firstRun && s.leadTakesH !== undefined) {
       await addDoc(collection(db, "accessLog"), {
         caseId,
         studentUid: c.studentUid,
@@ -326,10 +332,14 @@ export async function seedDemoData(log: (s: string) => void) {
       });
     }
     const label = s.identity ? `${s.identity.name} · Roll ${s.identity.roll}` : `Case ${s.code} (identity sealed)`;
-    const refs = new Map(s.actions.map((a) => [a.key, doc(collection(db, "actions"))]));
+    const refs = new Map(s.actions.map((a) => [a.key, existing.has(a.kind) ? doc(db, "actions", existing.get(a.kind)!) : doc(collection(db, "actions"))]));
     for (const a of s.actions) {
+      if (existing.has(a.kind)) {
+        actionIds.push({ id: existing.get(a.kind)!, a, c });
+        continue;
+      }
       const deps = a.waitsFor ?? [];
-      const openDeps = (a.waitsFor ?? []).filter((k) => s.actions.find((x) => x.key === k)?.doneH === undefined);
+      const openDeps = a.waitsFor ?? [];
       const gatedNow = ["attendance", "academics", "hostel"].includes(a.dept) && !s.identity;
       const cat = catalogByKind(a.kind)!;
       await setDoc(refs.get(a.key)!, {
@@ -359,49 +369,37 @@ export async function seedDemoData(log: (s: string) => void) {
     }
   }
 
-  // 3. Departments receive and complete their tasks.
-  const byDept = new Map<DeptId, typeof actionIds>();
-  actionIds.forEach((x) => byDept.set(x.a.dept, [...(byDept.get(x.a.dept) ?? []), x]));
-  for (const [dept, list] of byDept) {
-    log(`Department ${dept}: acting on ${list.length} task(s)`);
-    await enterAs(dept);
-    const me = auth.currentUser!;
-    const name = me.displayName ?? dept;
-    for (const { id, a, c } of list) {
-      await addDoc(collection(db, "accessLog"), {
-        caseId: c.caseId,
-        studentUid: c.studentUid,
-        actorUid: me.uid,
-        actorName: name,
-        actorRole: dept,
-        what: `received the task “${catalogByKind(a.kind)!.title}”`,
-        at: ago(a.h - 0.3),
-      });
-      if (dept === "counselling" || dept === "anti_ragging") {
-        await addDoc(collection(db, "accessLog"), {
-          caseId: c.caseId,
-          studentUid: c.studentUid,
-          actorUid: me.uid,
-          actorName: name,
-          actorRole: dept,
-          what: "read your story",
-          at: ago(a.h - 0.5),
-        });
-      }
-      if (a.flag) {
-        await updateDoc(doc(db, "actions", id), { flagged: true, flagReason: a.flag, flaggedBy: name, flaggedAt: ago(3) });
-      }
-      if (a.doneH !== undefined) {
-        await updateDoc(doc(db, "actions", id), { status: "done", doneAt: ago(a.doneH), doneBy: name });
-        await addDoc(collection(db, "accessLog"), {
-          caseId: c.caseId,
-          studentUid: c.studentUid,
-          actorUid: me.uid,
-          actorName: name,
-          actorRole: dept,
-          what: `completed “${catalogByKind(a.kind)!.title}”`,
-          at: ago(a.doneH),
-        });
+  // 3. Departments act. Tasks without dependencies go first, so a task that waited on them
+  //    can be unblocked through the normal rule (every dependency done) before it is completed.
+  const passes = [actionIds.filter((x) => !x.a.waitsFor?.length), actionIds.filter((x) => x.a.waitsFor?.length)];
+  for (const pass of passes) {
+    const byDept = new Map<DeptId, typeof actionIds>();
+    pass.forEach((x) => byDept.set(x.a.dept, [...(byDept.get(x.a.dept) ?? []), x]));
+    for (const [dept, list] of byDept) {
+      log(`Department ${dept}: acting on ${list.length} task(s)`);
+      await enterAs(dept);
+      const me = auth.currentUser!;
+      const name = me.displayName ?? dept;
+      const entry = (c: { caseId: string; studentUid: string }, what: string, at: Timestamp) =>
+        addDoc(collection(db, "accessLog"), { caseId: c.caseId, studentUid: c.studentUid, actorUid: me.uid, actorName: name, actorRole: dept, what, at });
+      for (const { id, a, c } of list) {
+        const snap = await getDoc(doc(db, "actions", id));
+        const cur = snap.data();
+        if (!cur || cur.status === "done" || cur.flagged) continue; // already acted on in an earlier run
+        const title = catalogByKind(a.kind)!.title;
+        if (cur.status === "blocked" && cur.blockedReason === "dependency" && a.waitsFor?.length) {
+          const waitingDone = a.waitsFor.every((k) => c.s.actions.find((x) => x.key === k)?.doneH !== undefined);
+          if (waitingDone) await updateDoc(doc(db, "actions", id), { status: "open", blockedReason: null });
+          else continue;
+        }
+        if (cur.status === "blocked" && cur.blockedReason === "identity") continue;
+        await entry(c, `received the task “${title}”`, ago(a.h - 0.3));
+        if (dept === "counselling" || dept === "anti_ragging") await entry(c, "read your story", ago(a.h - 0.5));
+        if (a.flag) await updateDoc(doc(db, "actions", id), { flagged: true, flagReason: a.flag, flaggedBy: name, flaggedAt: ago(3) });
+        if (a.doneH !== undefined) {
+          await updateDoc(doc(db, "actions", id), { status: "done", doneAt: ago(a.doneH), doneBy: name });
+          await entry(c, `completed “${title}”`, ago(a.doneH));
+        }
       }
     }
   }
