@@ -59,10 +59,10 @@ export default function Landing() {
       {/* hero */}
       <section className="px-5 pb-0 pt-16 text-center sm:px-8 sm:pt-24">
         <p className="eyebrow animate-rise">Student wellbeing, joined up</p>
-        <h1 className="mx-auto mt-5 max-w-[16ch] animate-rise text-[46px] [animation-delay:80ms] sm:text-[64px] lg:text-[74px]">Tell it once. Choose who&rsquo;s in your circle.</h1>
+        <h1 className="mx-auto mt-5 max-w-[16ch] animate-rise text-[46px] [animation-delay:80ms] sm:text-[64px] lg:text-[74px]">Tell it once. Every team moves together.</h1>
         <p className="mx-auto mt-6 max-w-[58ch] animate-rise text-[18px] leading-relaxed text-ink-soft [animation-delay:160ms]">
-          A private way to ask your university for help. Start without your name, share your story one time, and decide which teams can read it and which
-          only get a task.
+          Write what&rsquo;s going on, once. SafeCircle AI turns it into tasks for every department that can help, running in parallel. You check the plan,
+          remove any team, and stay in control of who knows what.
         </p>
         <div className="mt-9 flex animate-rise flex-wrap justify-center gap-3 [animation-delay:240ms]">
           <Link href="/start" className="btn-primary px-7 py-3.5 text-[16px]">
@@ -95,10 +95,10 @@ export default function Landing() {
               <p className="mt-4 text-[22px] font-light leading-snug">Seniors in Block C have been ragging me for three weeks</p>
               <ol className="stagger mt-6 space-y-4">
                 {[
-                  ["Case received", "Only you and your Circle Lead can open it", true],
-                  ["Ms. Anjali Sharma is your Circle Lead", "Picked up in 2 hours", true],
+                  ["Plan confirmed by you", "3 tasks sent in parallel, 40 seconds after writing", true],
                   ["Attendance office: hold penalty", "Done, the same day", true],
-                  ["Counselling: first session", "Monday, 11:00", false],
+                  ["Counselling: first session", "In progress, due Monday", false],
+                  ["Anti-ragging: confidential inquiry", "Starts after your room change", false],
                 ].map(([t, d, done]) => (
                   <li key={t as string} className="flex gap-3">
                     <span
@@ -121,7 +121,7 @@ export default function Landing() {
             <div className="flex flex-col items-center justify-center bg-paper p-6">
               <CircleViz consent={demoConsent} centerLabel="You" animate size={330} />
               <p className="mt-1 max-w-[40ch] text-center text-[13px] text-ink-soft">
-                Counselling and the anti-ragging committee can read the story. The attendance office only receives one task.
+                SafeCircle AI sits at the centre. Counselling and anti-ragging can read the story; the attendance office only gets a task.
               </p>
             </div>
           </div>
@@ -154,13 +154,13 @@ export default function Landing() {
       <section id="how" className="scroll-mt-24 px-5 py-24 sm:px-8">
         <div className="mx-auto max-w-page">
           <p className="eyebrow">How it works</p>
-          <h2 className="display mt-3 max-w-[22ch] text-[36px] sm:text-[48px]">Four steps from &ldquo;I&rsquo;m not okay&rdquo; to real help.</h2>
+          <h2 className="display mt-3 max-w-[22ch] text-[36px] sm:text-[48px]">From &ldquo;I&rsquo;m not okay&rdquo; to real help in minutes, not weeks.</h2>
           <Reveal><ol className="mt-12 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
             {[
               [EyeOff, "Start privately", "No email needed. Staff only ever see a name like “Quiet Falcon” until you choose otherwise."],
-              [ScrollText, "Tell your story once", "Write it the way it comes. SafeCircle spots what it involves and suggests who can help."],
-              [KeyRound, "Choose your circle", "Switch each team on or off. Some can read your story; others only ever receive a task."],
-              [ListChecks, "Watch it get done", "One Circle Lead coordinates. You see every task finish, and every time someone opens your case."],
+              [ScrollText, "Tell your story once", "Write it the way it comes. SafeCircle AI splits it into tasks for the teams that can help, and explains why."],
+              [KeyRound, "Check the plan", "See every team and task before anything is sent. Remove any team. Record teams wait for your roll number."],
+              [ListChecks, "Watch it move", "Tasks run in parallel and unlock each other. Urgent cases and anything stuck go straight to a human."],
             ].map(([Icon, t, d]: any, i) => (
               <li key={t} className="group bg-white p-7 transition-colors hover:bg-lime">
                 <div className="flex items-center justify-between">
@@ -178,12 +178,12 @@ export default function Landing() {
       {/* three views */}
       <section className="bg-paper px-5 py-24 sm:px-8">
         <div className="mx-auto max-w-page">
-          <p className="eyebrow">One case, three views</p>
+          <p className="eyebrow">One case, AI-coordinated, human in the loop</p>
           <h2 className="display mt-3 max-w-[24ch] text-[36px] sm:text-[48px]">Each person sees only what they need to act.</h2>
           <Reveal className="mt-12 grid gap-6 md:grid-cols-3">
             {[
               ["The student", "Their story, a live tracker and every view of their case.", "“Seniors in Block C have been ragging me for three weeks. I stopped going to morning classes…”"],
-              ["The Circle Lead", "The story as the student allowed it, and the tools to coordinate.", "Steady River, identity sealed. Ragging, Attendance. New action card for the attendance office."],
+              ["The wellbeing lead", "Only the cases that need a person: high risk, a flag, an overdue task.", "Swift Kestrel, high risk. Hostel flagged: no free room this week. Step in."],
               ["The attendance office", "One task. No story, no reason, nothing to gossip about.", "Roll 2241. Hold attendance penalty while a support case is active. Mark done."],
             ].map(([who, sees, sample]) => (
               <article key={who} className="lift bg-white p-7">

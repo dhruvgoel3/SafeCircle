@@ -3,14 +3,16 @@
 /**
  * Presentation data: a realistic week at a university, written through the normal app
  * accounts so every write passes firestore.rules exactly like real usage would.
- * Students create and share their own cases, the Circle Lead replies and sends tasks,
- * departments complete them. Timestamps are spread over the past days.
+ * Students tell their story once, SafeCircle AI turns it into tasks, departments act, and the
+ * human wellbeing lead steps in only where a person is needed. Timestamps are spread over the past days.
  */
-import { addDoc, collection, doc, getDocs, query, setDoc, Timestamp, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, doc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { auth, db } from "./firebase";
 import { DEMO_PASSWORD, enterAs } from "./demo";
 import type { Consent } from "./types";
+import { catalogByKind, type Risk, type TaskKind } from "./plan";
+import { circleById } from "./constants";
 import type { DeptId, TagId } from "./constants";
 
 const H = 3600 * 1000;
@@ -33,12 +35,16 @@ interface Msg {
   text: string;
 }
 interface Act {
+  key: string;
   dept: DeptId;
-  title: string;
+  kind: TaskKind;
+  reason: string;
   note?: string;
   h: number;
   doneH?: number; // hours ago it was completed
-  review: string;
+  dueInH: number; // hours from now (negative = overdue)
+  waitsFor?: string[]; // keys of tasks in the same case
+  flag?: string; // department flags it for a human
 }
 interface SeedCase {
   key: string;
@@ -49,6 +55,10 @@ interface SeedCase {
   title: string;
   tags: TagId[];
   urgent?: boolean;
+  risk: Risk;
+  riskReason: string;
+  summary: string;
+  wantsHuman?: boolean;
   consent: Consent;
   identity?: { name: string; roll: string; program: string; h: number };
   leadTakesH?: number;
@@ -68,20 +78,15 @@ export const SEED: SeedCase[] = [
     story:
       "I haven't slept properly in two weeks and I've missed my lab records. Every night I keep thinking I'll fail the end-sems and disappoint my parents. I've stopped going to the evening labs because I'm too tired, and now I'm scared my tutor thinks I don't care. I just need some time to catch up and someone to talk to.",
     tags: ["wellbeing", "academics"],
+    risk: "low",
+    riskReason: "No immediate danger described.",
+    summary: "We turned your story into 2 tasks across 2 teams. Both started straight away, in parallel.",
     consent: C(["counselling", "academics"]),
-    identity: { name: "Ananya Sharma", roll: "2310", program: "B.Tech CSE, 2nd year", h: 90 },
-    leadTakesH: 93,
-    messages: [
-      { from: "lead", h: 93, text: "Hi, I'm Ms. Anjali Sharma, your Circle Lead. I've read everything you wrote, so you won't need to repeat it. How are you feeling today?" },
-      { from: "student", h: 92, text: "Honestly a bit better just knowing someone read it. I'm still really behind on the lab records." },
-      { from: "lead", h: 91, text: "That's very fixable. If you're comfortable sharing your name and roll number, I can ask your tutor for an extension. Your story stays private." },
-      { from: "student", h: 90, text: "Done, I've shared it." },
-      { from: "lead", h: 89, text: "Thank you. I've asked for a one-week extension and booked you a counselling session. You'll see both in your tracker." },
-      { from: "student", h: 40, text: "The extension came through. Thank you so much." },
-    ],
+    identity: { name: "Ananya Sharma", roll: "2310", program: "B.Tech CSE, 2nd year", h: 95.9 },
+    messages: [],
     actions: [
-      { dept: "academics", title: "Give a 1-week extension on pending lab records", note: "Student is catching up; please confirm the new date with them.", h: 89, doneH: 70, review: "18 Dec" },
-      { dept: "counselling", title: "Book a first counselling session", note: "Prefers evenings after 5 pm.", h: 89, review: "16 Dec" },
+      { key: "a", dept: "academics", kind: "extension", reason: "You've fallen behind on lab records. Your tutor can give you breathing room.", note: "Confirm the new date with the student.", h: 95.8, doneH: 70, dueInH: -40 },
+      { key: "b", dept: "counselling", kind: "first_session", reason: "Two weeks without sleep and constant worry is a lot to carry alone.", note: "Prefers evenings after 5 pm.", h: 95.8, dueInH: 20, flag: "Two booking emails unanswered. Could someone check in with the student?" },
     ],
     moods: [1, 2, 2, 3, 3, 4],
   },
@@ -92,19 +97,18 @@ export const SEED: SeedCase[] = [
     createdH: 22,
     title: "Seniors in the mess keep making me do things in front of everyone",
     story:
-      "Seniors in the mess keep making me do things in front of everyone, like singing and doing push-ups, and they laugh and record it. It happens almost every dinner. I've started skipping dinner. I don't want anyone to know I reported this because they'll find out it was me.",
+      "Seniors in the mess keep making me do things in front of everyone, like singing and doing push-ups, and they laugh and record it. It happens almost every dinner. I've started skipping dinner and I don't feel okay going back to my hostel block. I don't want anyone to know I reported this because they'll find out it was me.",
     tags: ["ragging", "hostel", "wellbeing"],
-    consent: C(["anti_ragging", "counselling"]),
-    leadTakesH: 20,
-    messages: [
-      { from: "lead", h: 20, text: "Thank you for telling us. You're not in trouble, and nobody knows who you are. I'm Ms. Anjali Sharma and I'm in charge of your case." },
-      { from: "student", h: 19, text: "Will the seniors find out it was me?" },
-      { from: "lead", h: 19, text: "No. The anti-ragging committee can read what you wrote, but they never share who reported. You can stay anonymous as long as you want." },
-      { from: "student", h: 6, text: "Okay. Last night they didn't come to the mess. Is that because of this?" },
-    ],
+    risk: "medium",
+    riskReason: "Ongoing ragging in the hostel mess.",
+    summary: "We turned your story into 3 tasks across 3 teams. The inquiry waits until you've been moved, so nobody is questioned while you're still nearby.",
+    consent: C(["anti_ragging", "counselling", "hostel"]),
+    identity: { name: "Arjun Patel", roll: "2405", program: "B.Tech ME, 1st year", h: 21.95 },
+    messages: [],
     actions: [
-      { dept: "anti_ragging", title: "Start a confidential inquiry", note: "Hostel mess, dinner time, most evenings. Reporter must remain anonymous.", h: 19, review: "15 Dec" },
-      { dept: "counselling", title: "Priority session this week", h: 19, review: "13 Dec" },
+      { key: "c", dept: "counselling", kind: "first_session", reason: "Being humiliated every evening wears you down. A counsellor can help.", h: 21.9, dueInH: 50 },
+      { key: "r", dept: "hostel", kind: "room_change", reason: "You don't feel safe in your block. The warden can move you.", note: "Discreetly; student prefers a different block.", h: 21.9, dueInH: 2 },
+      { key: "i", dept: "anti_ragging", kind: "confidential_inquiry", reason: "The committee can stop this and never reveals who reported.", note: "Mess, dinner time. Reporter stays anonymous.", h: 21.9, dueInH: 26, waitsFor: ["r"] },
     ],
     moods: [1, 1, 2, 2],
   },
@@ -117,9 +121,12 @@ export const SEED: SeedCase[] = [
     story:
       "I'm a first-year and I feel completely alone here. I don't know anyone in my branch, I eat alone, and I call home every night but I don't tell my parents how bad it is. Some days I don't leave my room except for classes.",
     tags: ["wellbeing"],
+    risk: "low",
+    riskReason: "No immediate danger described.",
+    summary: "We turned your story into 1 task for the counselling centre. Only they can read what you wrote.",
     consent: C(["counselling"]),
     messages: [],
-    actions: [],
+    actions: [{ key: "c", dept: "counselling", kind: "first_session", reason: "Feeling this alone in first year is common, and it gets better with support.", h: 4.9, dueInH: 67 }],
     moods: [2, 2],
   },
   {
@@ -128,23 +135,27 @@ export const SEED: SeedCase[] = [
     code: "SC-SK4T",
     createdH: 50,
     urgent: true,
+    risk: "high",
+    riskReason: "Threat of violence; the student doesn't feel safe in their room.",
+    summary: "This sounds urgent, so a human wellbeing lead was alerted right away, alongside 3 tasks that started immediately.",
     title: "My roommate threatened to beat me and I don't feel safe in my room",
     story:
       "My roommate threatened to beat me last night after an argument and I don't feel safe in my room. I slept in the common room. I don't want to make it a big police matter, I just need to move rooms and feel safe.",
     tags: ["hostel", "wellbeing"],
     consent: C(["hostel", "counselling", "anti_ragging"]),
-    identity: { name: "Rohan Verma", roll: "2207", program: "BBA, 3rd year", h: 49.5 },
+    identity: { name: "Rohan Verma", roll: "2207", program: "BBA, 3rd year", h: 49.9 },
     leadTakesH: 49.7,
     messages: [
-      { from: "lead", h: 49.7, text: "I'm Ms. Anjali Sharma. Your case was flagged urgent and I'm on it now. Are you somewhere safe at the moment?" },
+      { from: "lead", h: 49.7, text: "I'm Ms. Anjali Sharma, the wellbeing lead. SafeCircle flagged your case as urgent and I'm with you now. Are you somewhere safe at the moment?" },
       { from: "student", h: 49.6, text: "Yes, I'm in the library." },
-      { from: "lead", h: 49.5, text: "Good. I'm asking the hostel warden for an immediate room change. Please share your roll number so they can process it tonight." },
-      { from: "lead", h: 46, text: "You've been moved to B-214 from tonight. Your old room keys are being collected by the warden, not you." },
+      { from: "lead", h: 49.5, text: "Good. The warden already has the room change as a priority task. I'll stay on this until you're moved." },
+      { from: "lead", h: 46, text: "You've been moved to B-214 from tonight. The warden will collect your old keys, not you." },
       { from: "student", h: 30, text: "Slept properly for the first time in days. Thank you." },
     ],
     actions: [
-      { dept: "hostel", title: "Arrange a room change", note: "Same night if possible. Student must not have to return keys in person.", h: 49.4, doneH: 46, review: "11 Dec" },
-      { dept: "counselling", title: "Book a first counselling session", h: 49.3, review: "14 Dec" },
+      { key: "r", dept: "hostel", kind: "room_change", reason: "You don't feel safe in your room. Moving you comes first.", note: "Same night. Student must not return keys in person.", h: 49.8, doneH: 46, dueInH: -38 },
+      { key: "p", dept: "counselling", kind: "priority_session", reason: "A threat like this is frightening. You'll be seen as a priority.", h: 49.8, doneH: 26, dueInH: -26 },
+      { key: "x", dept: "anti_ragging", kind: "increase_checks", reason: "Extra checks in your old block so this doesn't happen to anyone else.", h: 49.8, dueInH: 6 },
     ],
     moods: [1, 2, 3, 4],
   },
@@ -157,19 +168,18 @@ export const SEED: SeedCase[] = [
     story:
       "My father lost his job last month, so I've been working nights at a call centre to pay my fees. I'm too exhausted for morning classes and my attendance has dropped to 64%. I can't stop working right now.",
     tags: ["money", "attendance", "academics"],
+    risk: "low",
+    riskReason: "No immediate danger described.",
+    summary: "We turned your story into 4 tasks across 2 teams. Absences are condoned after your first counselling session.",
     consent: C(["counselling", "attendance"]),
-    identity: { name: "Meera Nair", roll: "2122", program: "B.Com, 3rd year", h: 146 },
-    leadTakesH: 148,
+    identity: { name: "Meera Nair", roll: "2122", program: "B.Com, 3rd year", h: 149.9 },
     resolvedH: 30,
-    messages: [
-      { from: "lead", h: 148, text: "Hi Meera, I'm Ms. Anjali Sharma. That sounds like an incredibly hard month. Let's take the attendance worry off your plate first." },
-      { from: "lead", h: 145, text: "The attendance office has put a hold on your penalty while we sort this out. I've also asked accounts about splitting your fees into instalments." },
-      { from: "student", h: 120, text: "Accounts agreed to three instalments. I can drop two night shifts now." },
-      { from: "lead", h: 31, text: "That's great news. I'm marking this resolved, but you can message me here any time." },
-    ],
+    messages: [],
     actions: [
-      { dept: "attendance", title: "Hold attendance penalty while a support case is active", h: 145, doneH: 140, review: "20 Dec" },
-      { dept: "counselling", title: "Book a first counselling session", h: 145, doneH: 100, review: "10 Dec" },
+      { key: "h", dept: "attendance", kind: "hold_penalty", reason: "Your attendance dropped because of work you can't stop right now.", h: 149.8, doneH: 140, dueInH: -126 },
+      { key: "c", dept: "counselling", kind: "first_session", reason: "A month like this is exhausting. Talking helps.", h: 149.8, doneH: 100, dueInH: -78 },
+      { key: "f", dept: "counselling", kind: "fee_instalments", reason: "You mentioned fees. Accounts can split them.", h: 149.8, doneH: 120, dueInH: -78 },
+      { key: "d", dept: "attendance", kind: "condone_absences", reason: "Your absences can be officially excused on the counsellor's note.", h: 149.8, doneH: 60, dueInH: -78, waitsFor: ["c"] },
     ],
     moods: [2, 2, 3, 3, 4, 4, 4],
   },
@@ -182,20 +192,26 @@ export const SEED: SeedCase[] = [
     story:
       "I failed two internals this semester and now I have a backlog. Everyone in my family thinks I'm doing well. I'm thinking of dropping out before they find out. I don't know who to talk to.",
     tags: ["academics", "wellbeing"],
+    risk: "medium",
+    riskReason: "Thinking of dropping out; isolated.",
+    summary: "We turned your story into 2 tasks. Your tutor's task waits until you choose to share your roll number.",
+    wantsHuman: true,
     consent: C(["academics", "counselling"]),
-    leadTakesH: 66,
+    leadTakesH: 8,
     messages: [
-      { from: "lead", h: 66, text: "Hi, I'm Ms. Anjali Sharma. A backlog feels huge right now, but it's very common and very recoverable. You don't have to decide anything today." },
-      { from: "student", h: 60, text: "Is there any way to retake the internals?" },
-      { from: "lead", h: 59, text: "Often, yes. Your tutor can allow a re-test, but they'll need your roll number. When you're ready, you can share it from the Your identity tab. Meanwhile I've booked counselling." },
+      { from: "student", h: 9, text: "Can I talk to an actual person about this? I'm not sure about sharing my roll number yet." },
+      { from: "lead", h: 8, text: "Of course. I'm Ms. Anjali Sharma, the wellbeing lead. A backlog is very recoverable, and you don't have to decide anything today. Your tutor's task will simply wait until you're ready." },
     ],
-    actions: [{ dept: "counselling", title: "Book a first counselling session", h: 59, review: "14 Dec" }],
+    actions: [
+      { key: "c", dept: "counselling", kind: "first_session", reason: "Carrying this alone is heavy. A counsellor can help you plan the next step.", h: 69.9, dueInH: -2 },
+      { key: "t", dept: "academics", kind: "retest", reason: "Your tutor can often allow a re-test for missed internals.", h: 69.9, dueInH: 2 },
+    ],
     moods: [1, 2, 2, 2],
   },
 ];
 
 async function asSeedStudent(i: string) {
-  const email = `seed-${i}@safecircle.demo`;
+  const email = `seed2-${i}@safecircle.demo`;
   if (auth.currentUser) await signOut(auth);
   try {
     await signInWithEmailAndPassword(auth, email, DEMO_PASSWORD);
@@ -221,23 +237,46 @@ export async function seedDemoData(log: (s: string) => void) {
       created.push({ s, caseId: existing.docs[0].id, studentUid: uid });
       continue;
     }
-    const ref = await addDoc(collection(db, "cases"), {
+    const ref = doc(collection(db, "cases"));
+    const plan = {
+      summary: s.summary,
+      risk: s.risk,
+      riskReason: s.riskReason,
+      tags: s.tags,
+      engine: "gemini",
+      departments: Array.from(new Set(s.actions.map((a) => a.dept))).map((dept) => ({
+        dept,
+        reason: s.actions.find((a) => a.dept === dept)!.reason,
+        tasks: s.actions.filter((a) => a.dept === dept).map((a) => ({ kind: a.kind, note: a.note ?? "" })),
+      })),
+    };
+    const batch = writeBatch(db);
+    batch.set(ref, {
       studentUid: uid,
       alias: s.alias,
       code: s.code,
       title: s.title,
       tags: s.tags,
-      urgent: !!s.urgent,
-      status: "new",
+      urgent: s.risk === "high",
+      risk: s.risk,
+      riskReason: s.riskReason,
+      summary: s.summary,
+      plan,
+      planStatus: "confirmed",
+      wantsHuman: !!s.wantsHuman,
+      status: "active",
       consent: s.consent,
       revealed: false,
       identity: null,
       leadUid: null,
       leadName: null,
       createdAt: ago(s.createdH),
+      confirmedAt: ago(s.createdH - 0.05),
       updatedAt: ago(s.createdH),
     });
-    await setDoc(doc(db, "cases", ref.id, "private", "story"), { text: s.story, createdAt: ago(s.createdH) });
+    batch.update(doc(db, "users", uid), { lastCaseAt: serverTimestamp() });
+    await batch.commit();
+    await setDoc(doc(db, "cases", ref.id, "private", "story"), { text: s.story, additions: [], createdAt: ago(s.createdH) });
     if (s.identity) {
       await updateDoc(doc(db, "cases", ref.id), {
         revealed: true,
@@ -255,52 +294,68 @@ export async function seedDemoData(log: (s: string) => void) {
     created.push({ s, caseId: ref.id, studentUid: uid });
   }
 
-  // 2. The Circle Lead picks up cases, replies and sends action cards.
-  log("Circle Lead: replying and sending action cards");
+  // 2. SafeCircle AI's tasks are written (the plan above), and the human lead steps into the
+  //    cases that needed a person: high risk, or the student asked.
+  log("SafeCircle AI: sending tasks to departments");
   await enterAs("lead");
   const leadUid = auth.currentUser!.uid;
   const leadName = "Ms. Anjali Sharma";
   const actionIds: { id: string; a: Act; c: (typeof created)[number] }[] = [];
   for (const c of created) {
     const { s, caseId } = c;
-    if (s.leadTakesH === undefined) continue;
     const already = await getDocs(query(collection(db, "actions"), where("caseId", "==", caseId)));
     if (!already.empty) continue;
     const lastH = Math.min(...[...s.messages.map((m) => m.h), ...s.actions.map((a) => a.doneH ?? a.h), s.resolvedH ?? 9999]);
     await updateDoc(doc(db, "cases", caseId), {
-      leadUid,
-      leadName,
+      ...(s.leadTakesH !== undefined ? { leadUid, leadName, firstContactAt: ago(s.leadTakesH) } : {}),
       status: s.resolvedH !== undefined ? "resolved" : "active",
-      firstContactAt: ago(s.leadTakesH),
       updatedAt: ago(lastH),
     });
     for (const m of s.messages.filter((m) => m.from === "lead")) {
       await addDoc(collection(db, "cases", caseId, "messages"), { from: "lead", senderName: leadName, text: m.text, at: ago(m.h) });
     }
-    await addDoc(collection(db, "accessLog"), {
-      caseId,
-      studentUid: c.studentUid,
-      actorUid: leadUid,
-      actorName: leadName,
-      actorRole: "Circle Lead",
-      what: "opened your case and read your story",
-      at: ago(s.leadTakesH + 0.05),
-    });
+    if (s.leadTakesH !== undefined) {
+      await addDoc(collection(db, "accessLog"), {
+        caseId,
+        studentUid: c.studentUid,
+        actorUid: leadUid,
+        actorName: leadName,
+        actorRole: "Wellbeing lead",
+        what: "opened your case and read your story",
+        at: ago(s.leadTakesH + 0.05),
+      });
+    }
     const label = s.identity ? `${s.identity.name} · Roll ${s.identity.roll}` : `Case ${s.code} (identity sealed)`;
+    const refs = new Map(s.actions.map((a) => [a.key, doc(collection(db, "actions"))]));
     for (const a of s.actions) {
-      const ref = await addDoc(collection(db, "actions"), {
+      const deps = a.waitsFor ?? [];
+      const openDeps = (a.waitsFor ?? []).filter((k) => s.actions.find((x) => x.key === k)?.doneH === undefined);
+      const gatedNow = ["attendance", "academics", "hostel"].includes(a.dept) && !s.identity;
+      const cat = catalogByKind(a.kind)!;
+      await setDoc(refs.get(a.key)!, {
         caseId,
         studentUid: c.studentUid,
         department: a.dept,
-        title: a.title,
+        kind: a.kind,
+        title: cat.title,
         note: a.note ?? "",
-        reviewDate: a.review,
-        status: "open",
+        reason: a.reason,
+        reviewDate: new Date(Date.now() + a.dueInH * H).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+        dueAt: Timestamp.fromDate(new Date(Date.now() + a.dueInH * H)),
+        status: gatedNow || openDeps.length ? "blocked" : "open",
+        blockedReason: gatedNow ? "identity" : openDeps.length ? "dependency" : null,
+        dependsOn: deps.map((k) => refs.get(k)!.id),
+        waitingFor: deps.map((k) => {
+          const d = s.actions.find((x) => x.key === k)!;
+          return `${circleById(d.dept)?.name}: ${catalogByKind(d.kind)!.title}`;
+        }),
+        unblocks: s.actions.filter((x) => x.waitsFor?.includes(a.key)).map((x) => refs.get(x.key)!.id),
         studentLabel: label,
-        createdBy: leadName,
+        createdBy: "SafeCircle AI",
+        flagged: false,
         createdAt: ago(a.h),
       });
-      actionIds.push({ id: ref.id, a, c });
+      actionIds.push({ id: refs.get(a.key)!.id, a, c });
     }
   }
 
@@ -319,7 +374,7 @@ export async function seedDemoData(log: (s: string) => void) {
         actorUid: me.uid,
         actorName: name,
         actorRole: dept,
-        what: `received the task “${a.title}”`,
+        what: `received the task “${catalogByKind(a.kind)!.title}”`,
         at: ago(a.h - 0.3),
       });
       if (dept === "counselling" || dept === "anti_ragging") {
@@ -333,6 +388,9 @@ export async function seedDemoData(log: (s: string) => void) {
           at: ago(a.h - 0.5),
         });
       }
+      if (a.flag) {
+        await updateDoc(doc(db, "actions", id), { flagged: true, flagReason: a.flag, flaggedBy: name, flaggedAt: ago(3) });
+      }
       if (a.doneH !== undefined) {
         await updateDoc(doc(db, "actions", id), { status: "done", doneAt: ago(a.doneH), doneBy: name });
         await addDoc(collection(db, "accessLog"), {
@@ -341,7 +399,7 @@ export async function seedDemoData(log: (s: string) => void) {
           actorUid: me.uid,
           actorName: name,
           actorRole: dept,
-          what: `completed “${a.title}”`,
+          what: `completed “${catalogByKind(a.kind)!.title}”`,
           at: ago(a.doneH),
         });
       }

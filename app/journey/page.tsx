@@ -10,95 +10,95 @@ import { DEMO_ACCOUNTS, DEMO_MODE, DemoKey, enterAs } from "@/lib/demo";
 import { cx } from "@/lib/helpers";
 
 const INNOVATIONS = [
-  ["Anonymous first", "Start with no name, email or roll number. Reveal identity later, only when you choose and only on the case you choose."],
-  ["The student holds the key", "My Circle: the student switches each team in or out, and can change it any time. Consent is enforced by the database, not just hidden on screen."],
-  ["Tasks, not secrets", "Departments receive an action card like “hold the attendance penalty”. They never see the story behind it."],
-  ["One case, one Circle Lead", "Ragging, attendance and marks are one problem, not three tickets. One person owns it and coordinates everyone."],
-  ["The 24-hour promise", "Every student sees when a human will reach them, and a live tracker of every task. Untouched cases rise to the top for staff."],
-  ["Every view is visible", "Each time staff open a case, read a story or complete a task, the student sees it in “Who viewed”."],
-  ["Help while you wait", "A one-tap daily check-in (shared with the Circle Lead only) and short, practical self-help matched to what the student wrote."],
+  ["Tell it once, AI does the routing", "SafeCircle AI (Gemini) reads the story and splits it into tasks for the right departments, with a plain reason for each. No student has to work out which of 12 offices to visit."],
+  ["You check the plan", "Before anything is sent, the student sees every team, why it was chosen and how each task will start, and can remove any team. A warning appears if they drop one that matters."],
+  ["Parallel, with smart dependencies", "Independent tasks start at once. Only meaningful ones wait: the anti-ragging inquiry waits for the room change; absences are condoned on the counsellor's note. Done unlocks the next task automatically."],
+  ["Human in the loop", "No coordinator bottleneck. The wellbeing lead only sees cases that need a person: high risk, a department flag, an overdue task, or the student asking."],
+  ["Add what I missed", "New details go into the same case. The AI updates only the part of the plan that changes. One new case a day keeps queues fair; additions and emergency help are never limited."],
+  ["Anonymous or verified", "Start with nothing, or with email and roll number. Record teams (attendance, tutor, hostel) wait for the roll number; everything else starts anyway."],
+  ["Tasks, not secrets", "Attendance, tutor and hostel get a task, never the story. Every view is logged in the student's “Who viewed”. All of it is enforced by database rules, not just hidden on screen."],
 ];
 
 const STEPS: { who: DemoKey; title: string; happens: string; innovation: string; solves: string; go: string }[] = [
   {
     who: "student",
-    title: "Dhruv starts privately",
-    happens: "He chooses “Stay fully anonymous”. No email, no roll number. Staff will only ever see “Calm River”.",
-    innovation: "Anonymous first",
+    title: "Dhruv starts the way he's comfortable",
+    happens: "He picks “Stay fully anonymous”. No email, no roll number. Staff will only ever see “Calm River”.",
+    innovation: "Anonymous or verified",
     solves: "Fear of being identified no longer stops students asking for help.",
     go: "/student",
   },
   {
     who: "student",
     title: "He tells his story once",
-    happens: "He writes about the ragging, the skipped classes, the attendance warning and falling marks. SafeCircle tags it Ragging, Attendance, Academics, Hostel.",
-    innovation: "One case, one Circle Lead",
-    solves: "No more repeating a painful story to each of the 12 departments.",
+    happens: "Ragging by seniors in his hostel, skipped classes, an attendance warning. He presses Plan my support and watches SafeCircle AI read it.",
+    innovation: "Tell it once, AI does the routing",
+    solves: "No more repeating a painful story, or guessing which of 12 departments to visit.",
     go: "/student/new",
   },
   {
     who: "student",
-    title: "He chooses his circle",
-    happens: "Counselling and the anti-ragging committee can read the story. Attendance and his tutor are in the circle, but for tasks only. The hostel is left out.",
-    innovation: "The student holds the key",
-    solves: "Students decide exactly who knows what.",
-    go: "/student/new",
-  },
-  {
-    who: "lead",
-    title: "A Circle Lead picks it up",
-    happens: "Ms. Anjali Sharma sees the case at the top of her queue, opens it (logged for Dhruv), takes it and writes back within hours, with one tap on a quick reply.",
-    innovation: "The 24-hour promise",
-    solves: "From a 3-week wait to a named human in charge the same day.",
-    go: "/lead",
-  },
-  {
-    who: "student",
-    title: "Dhruv shares his identity",
-    happens: "Feeling safer, he shares his name and roll number on this case only, so the attendance office can act.",
-    innovation: "Anonymous first",
-    solves: "Identity becomes a choice, not a price of entry.",
+    title: "He checks the AI's plan",
+    happens: "Counselling, anti-ragging, hostel and attendance, each with a reason. The inquiry starts after his room change; attendance waits for his roll number. He keeps every team.",
+    innovation: "You check the plan",
+    solves: "AI does the work, but the student decides who knows what.",
     go: "/student",
   },
   {
-    who: "lead",
-    title: "Action cards go out",
-    happens: "“Hold attendance penalty” to the attendance office, “Book a first counselling session” to counselling. Teams outside the circle can't even be chosen.",
-    innovation: "Tasks, not secrets",
-    solves: "Twelve departments act together on one case, each knowing only what it must.",
-    go: "/lead",
+    who: "counselling",
+    title: "Counselling starts within minutes",
+    happens: "Dr. Meera Iyer gets the task at the same moment as everyone else and reads the story Dhruv allowed, so the first session starts where he is. The view is logged for him.",
+    innovation: "Parallel, with smart dependencies",
+    solves: "From a 3-week queue to help starting the same day, while other teams work in parallel.",
+    go: "/dept",
+  },
+  {
+    who: "hostel",
+    title: "The warden moves him, and the inquiry unlocks",
+    happens: "Mr. Harish Singh arranges a room change and presses Mark done. The anti-ragging inquiry that was waiting on it starts by itself.",
+    innovation: "Parallel, with smart dependencies",
+    solves: "Cases never sit idle between teams waiting for someone to pass them on.",
+    go: "/dept",
+  },
+  {
+    who: "student",
+    title: "He adds what he missed",
+    happens: "“I also missed two internals.” SafeCircle AI adds one new task for his tutor to the same case. The other tasks don't change.",
+    innovation: "Add what I missed",
+    solves: "One living case instead of a new ticket every time something changes.",
+    go: "/student",
   },
   {
     who: "attendance",
-    title: "Attendance acts without the story",
-    happens: "Mr. Suresh Kumar sees “Dhruv · Roll 2241: hold attendance penalty”. No reason, no story. He presses Mark done.",
+    title: "He shares his roll number; attendance acts",
+    happens: "Feeling safer, Dhruv shares his roll number on this case. The waiting attendance task opens. Mr. Suresh Kumar sees only the roll number and the task, and presses Mark done.",
     innovation: "Tasks, not secrets",
-    solves: "Dhruv isn't punished for attendance, and his private story never spreads.",
+    solves: "Dhruv isn't penalised for attendance, and his story never spreads.",
     go: "/dept",
   },
   {
-    who: "counselling",
-    title: "Counselling starts with context",
-    happens: "Dr. Meera Iyer reads the story Dhruv shared with counselling, so the first session starts where he is. The view is logged.",
-    innovation: "Every view is visible",
-    solves: "Sessions start faster, and the student never re-explains.",
-    go: "/dept",
+    who: "lead",
+    title: "A human steps in where it matters",
+    happens: "Ms. Anjali Sharma's dashboard shows only cases needing a person: a high-risk story, a department's flag, an overdue task. She steps in, talks to the student and overrides the plan.",
+    innovation: "Human in the loop",
+    solves: "Scarce staff time goes to the students who need a person most.",
+    go: "/lead",
   },
   {
     who: "student",
     title: "Dhruv sees every step",
-    happens: "His tracker turns green task by task. “Who viewed” lists everyone who opened his case. Meanwhile he checks in daily and uses the breathing guide.",
-    innovation: "Help while you wait",
-    solves: "Trust: nothing happens behind his back, and he's never left with nothing.",
+    happens: "His tracker shows what's in progress, what's waiting and on what, and what's done. “Who viewed” lists everyone who opened his case.",
+    innovation: "Tasks, not secrets",
+    solves: "Trust: nothing happens behind his back.",
     go: "/student",
   },
 ];
 
 const MATRIX: [string, string, string, string, string][] = [
-  // what, student, circle lead, story-reader dept, task-only dept
-  ["The story", "Yes", "Yes", "Only if allowed", "Never"],
-  ["Name and roll number", "Yes", "After reveal", "After reveal", "After reveal, on the task"],
-  ["Action cards", "Their own", "All on the case", "Their team's", "Their team's"],
+  // what, student, wellbeing lead, story-reader dept, task-only dept
+  ["The story", "Yes", "Yes", "Only if on the plan", "Never"],
+  ["Name and roll number", "Yes", "After sharing", "After sharing", "After sharing, on the task"],
+  ["Tasks", "All on their case", "All, and can override", "Their team's", "Their team's"],
   ["Daily check-ins", "Yes", "Yes", "Never", "Never"],
   ["Who viewed the case", "Yes", "Yes", "Never", "Never"],
 ];
@@ -155,10 +155,10 @@ export default function Journey() {
       <section className="px-5 pb-16 pt-16 sm:px-8 sm:pt-24">
         <div className="mx-auto max-w-page">
           <p className="eyebrow animate-rise">The SafeCircle journey</p>
-          <h1 className="mt-4 animate-rise [animation-delay:80ms] max-w-[17ch] text-[46px] sm:text-[64px] lg:text-[74px]">One student. One story. Every door opens.</h1>
+          <h1 className="mt-4 animate-rise [animation-delay:80ms] max-w-[17ch] text-[46px] sm:text-[64px] lg:text-[74px]">One story. Every team moves at once.</h1>
           <p className="mt-6 max-w-[60ch] text-[18px] leading-relaxed text-ink-soft">
-            Follow Dhruv, a second-year being ragged in his hostel, from the moment he decides to ask for help to the moment he sees every task done. Each step shows the
-            innovation behind it and the problem it solves.
+            Follow Dhruv, a second-year being ragged in his hostel. He tells his story once; SafeCircle AI turns it into coordinated action across every department, and he
+            stays in control of who knows what. A human steps in only where a person is needed.
           </p>
         </div>
       </section>
@@ -169,9 +169,9 @@ export default function Journey() {
           <h2 className="display max-w-[26ch] text-[32px] text-white sm:text-[42px]">The brief&rsquo;s three numbers, and SafeCircle&rsquo;s answer to each.</h2>
           <div className="mt-10 grid gap-8 md:grid-cols-3">
             {[
-              ["40%", "rise in referrals", "Students start anonymously and get help while they wait, so more can ask without overwhelming counsellors."],
-              ["12", "fragmented departments", "One case and one Circle Lead coordinate all of them through action cards."],
-              ["3 weeks", "to a first appointment", "A named human within 24 hours, and quick fixes like an attendance hold the same day."],
+              ["40%", "rise in referrals", "AI handles the routing, so staff time goes to people, not paperwork. Students start anonymously and get help while they wait."],
+              ["12", "fragmented departments", "One story becomes tasks for every team that can help, running in parallel, each seeing only what it must."],
+              ["3 weeks", "to a first appointment", "Tasks start minutes after the story. Urgent cases go straight to a human, and overdue tasks escalate automatically."],
             ].map(([n, l, a]) => (
               <div key={n} className="border-t border-white/20 pt-5">
                 <p className="text-[52px] font-light leading-none text-lime">{n}</p>
@@ -188,7 +188,7 @@ export default function Journey() {
         <div className="mx-auto max-w-page">
           <p className="eyebrow">The user journey</p>
           <h2 id="journey-title" className="display mt-3 max-w-[22ch] text-[36px] sm:text-[48px]">
-            Nine moments, four people, one case.
+            Nine moments, one case, no waiting between teams.
           </h2>
           {error && (
             <div className="mt-6 max-w-xl">
@@ -240,7 +240,7 @@ export default function Journey() {
         <div className="mx-auto max-w-page">
           <p className="eyebrow">What&rsquo;s new here</p>
           <h2 id="innov" className="display mt-3 max-w-[24ch] text-[36px] sm:text-[48px]">
-            Existing tools give staff the full view. SafeCircle gives the student the key.
+            AI-coordinated case management, with a human in the loop and the student in control.
           </h2>
           <ul className="stagger mt-12 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">
             {INNOVATIONS.map(([t, d], i) => (
@@ -267,7 +267,7 @@ export default function Journey() {
                 <tr className="border-b border-ink">
                   <th className="py-4 pr-4 font-semibold">What</th>
                   <th className="py-4 pr-4 font-semibold">Student</th>
-                  <th className="py-4 pr-4 font-semibold">Circle Lead</th>
+                  <th className="py-4 pr-4 font-semibold">Wellbeing lead</th>
                   <th className="py-4 pr-4 font-semibold">Counselling, anti-ragging</th>
                   <th className="py-4 font-semibold">Attendance, tutor, hostel</th>
                 </tr>
@@ -310,8 +310,8 @@ export default function Journey() {
             </h2>
             <p className="mt-3 max-w-[60ch] text-ink-soft">Every account follows the same security rules as a real user. The Viewing as button on every screen switches role in one click.</p>
             <p className="mt-4 max-w-[64ch] border-l-2 border-lime bg-white px-4 py-3 text-[14.5px]">
-              <strong className="font-semibold">Presenting tip:</strong> each browser tab keeps its own sign-in. Open the student in one tab and the Circle Lead in another, and
-              watch a new case appear on the lead&rsquo;s screen the moment the student sends it.
+              <strong className="font-semibold">Presenting tip:</strong> each browser tab keeps its own sign-in. Open the student in one tab and a department in another, and
+              watch the task appear the moment the student starts their plan.
             </p>
             <ul className="stagger mt-10 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
               {DEMO_ACCOUNTS.map((a) => (
@@ -333,7 +333,7 @@ export default function Journey() {
               <div>
                 <h3 className="text-[20px] font-medium">Load a realistic week</h3>
                 <p className="mt-2 max-w-[52ch] text-[14.5px] text-ink-soft">
-                  Six more students write their stories, the Circle Lead replies and sends tasks, departments complete them. Everything goes through the normal
+                  Six students write their stories, SafeCircle AI turns them into tasks, departments act, flag and complete them, and the wellbeing lead steps into the cases that need a person. Everything goes through the normal
                   accounts and security rules. Safe to run twice: existing cases are skipped.
                 </p>
                 <button className="btn-dark mt-5" onClick={seed} disabled={seeding}>

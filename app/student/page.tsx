@@ -50,13 +50,16 @@ export default function StudentOverview() {
 
   // The single most useful thing to do right now.
   const unreadCase = inbox.find((e) => e.unread > 0);
-  const waiting = open.find((c) => !c.leadName);
-  const needsReveal = open.find((c) => c.leadName && !c.revealed && CIRCLE.some((m) => m.needsIdentity && c.consent?.[m.id]));
+  const toReview = open.find((c) => c.planStatus === "review" || c.planStatus === "analysing");
+  const needsReveal = open.find((c) => !c.revealed && actions.some((a) => a.caseId === c.id && a.status === "blocked" && a.blockedReason === "identity"));
+  const working = open.find((c) => actions.some((a) => a.caseId === c.id && a.status === "open"));
   const next: Next = !cases.length
-    ? { title: "Tell your story, once", body: "Write it the way it comes. Nobody sees anything until you choose your circle.", href: "/student/new", cta: "Start writing", icon: PenLine }
+    ? { title: "Tell your story, once", body: "Write it the way it comes. SafeCircle AI suggests a plan, and nobody sees anything until you confirm it.", href: "/student/new", cta: "Start writing", icon: PenLine }
+    : toReview
+    ? { title: "Your plan is ready to check", body: "See which teams SafeCircle AI picked and why. Remove any you don't want, then start it.", href: `/student/case/${toReview.id}`, cta: "Check my plan", icon: PenLine }
     : unreadCase
     ? {
-        title: `${unreadCase.last?.senderName ?? "Your Circle Lead"} replied`,
+        title: `${unreadCase.last?.senderName ?? "The wellbeing lead"} replied`,
         body: `“${(unreadCase.last?.text ?? "").slice(0, 120)}${(unreadCase.last?.text?.length ?? 0) > 120 ? "…" : ""}”`,
         href: "/student/messages",
         cta: "Read and reply",
@@ -64,30 +67,30 @@ export default function StudentOverview() {
       }
     : needsReveal
     ? {
-        title: "Unlock attendance and tutor help",
-        body: "Your circle includes teams that work with official records. They can act once you share your name and roll number on this case.",
+        title: "Some of your tasks are waiting for you",
+        body: "Teams that work with official records start the moment you share your name and roll number on this case.",
         href: `/student/case/${needsReveal.id}?tab=identity`,
         cta: "Share when ready",
         icon: UserCheck,
       }
-    : waiting
+    : working
     ? {
-        title: "A Circle Lead is on the way",
-        body: "Your case is in the queue and a named person will reach you within 24 hours. Meanwhile, a two-minute breathing exercise can help.",
+        title: "Your teams are working in parallel",
+        body: "Track every task on your case page. Meanwhile, a two-minute breathing exercise can help.",
         href: "/student/help",
         cta: "Open self-care",
         icon: Bell,
       }
     : !checkedToday
-    ? { title: "How are you today?", body: "One tap. Only your Circle Lead sees the trend.", href: "/student/checkin", cta: "Check in", icon: HeartPulse }
-    : { title: "You're all caught up", body: "Every update on your cases is below. Your Circle Lead will message you if anything changes.", href: "/student/cases", cta: "See my cases", icon: CheckCircle2 };
+    ? { title: "How are you today?", body: "One tap. Only the wellbeing lead sees the trend.", href: "/student/checkin", cta: "Check in", icon: HeartPulse }
+    : { title: "You're all caught up", body: "Every update on your cases is below. Something new? Add it to your case.", href: "/student/cases", cta: "See my cases", icon: CheckCircle2 };
 
   // A feed of what happened, newest first.
   const byId = new Map(cases.map((c) => [c.id, c]));
   const feed: { at: number; text: string; href: string; tone: "lime" | "ink" | "line" }[] = [];
   cases.forEach((c) => {
-    feed.push({ at: toDate(c.createdAt)?.getTime() ?? 0, text: `You shared ${c.code} with your circle`, href: `/student/case/${c.id}`, tone: "line" });
-    if (c.leadName) feed.push({ at: toDate(c.firstContactAt ?? c.updatedAt)?.getTime() ?? 0, text: `${c.leadName} became your Circle Lead`, href: `/student/case/${c.id}`, tone: "ink" });
+    feed.push({ at: toDate(c.createdAt)?.getTime() ?? 0, text: `You started the plan for ${c.code}`, href: `/student/case/${c.id}`, tone: "line" });
+    if (c.leadName) feed.push({ at: toDate(c.firstContactAt ?? c.updatedAt)?.getTime() ?? 0, text: `${c.leadName}, wellbeing lead, joined ${c.code}`, href: `/student/case/${c.id}`, tone: "ink" });
   });
   actions.forEach((a) => {
     const dept = circleById(a.department)?.name;
@@ -140,7 +143,7 @@ export default function StudentOverview() {
       <dl className="stagger mt-px grid grid-cols-2 gap-px bg-line lg:grid-cols-4">
         <Stat label="Open cases" value={open.length} note={`${cases.length - open.length} resolved`} />
         <Stat label="Tasks done for you" value={done} note={`${actions.length - done} in progress`} />
-        <Stat label="Unread messages" value={unread} note="From your Circle Lead" />
+        <Stat label="Unread messages" value={unread} note="From the wellbeing lead" />
         <Stat label="Check-in streak" value={streak} note={streak === 1 ? "day" : "days in a row"} />
       </dl>
 
@@ -155,7 +158,7 @@ export default function StudentOverview() {
             </Link>
           </div>
           {feed.length === 0 ? (
-            <p className="mt-6 bg-paper p-6 text-[14.5px] text-ink-soft">Updates on your cases will appear here: when a Circle Lead picks up, when a task is done, when someone writes.</p>
+            <p className="mt-6 bg-paper p-6 text-[14.5px] text-ink-soft">Updates on your cases will appear here: when a task starts, when it's done, when someone writes.</p>
           ) : (
             <ol className="stagger mt-5 border-l border-line pl-6">
               {feed.slice(0, 7).map((f, i) => (

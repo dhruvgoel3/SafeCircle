@@ -3,16 +3,20 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, BookOpen, Check, EyeOff, Lightbulb, ListChecks, Lock, MessagesSquare, Plus, ScrollText } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Clock, EyeOff, Fingerprint, Flag, Lightbulb, ListChecks, Lock, MessagesSquare, Plus, ScrollText, Sparkles, X } from "lucide-react";
 import CircleViz from "@/components/CircleViz";
 import Chat from "@/components/Chat";
 import { Badge, CrisisPanel, ErrorNote, Spinner, TagChip } from "@/components/ui";
 import { MoodTrend } from "@/components/Checkin";
 import {
-  createAction,
+  cancelTask,
+  humanReasons,
+  isOverdue,
+  leadAddTask,
   logAccess,
   readStory,
   setCaseStatus,
+  resolveFlag,
   takeCase,
   useCaseActionsForLead,
   useCheckins,
@@ -20,9 +24,12 @@ import {
   useLogsForLead,
 } from "@/lib/data";
 import { useAuth } from "@/lib/auth";
-import { CIRCLE, DeptId, circleById } from "@/lib/constants";
-import { cx, formatDate, needsAttention, toDate } from "@/lib/helpers";
-import type { CaseDoc } from "@/lib/types";
+import { CIRCLE, circleById } from "@/lib/constants";
+import { CATALOG, TaskKind } from "@/lib/plan";
+import { doc, updateDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { cx, formatDate, toDate } from "@/lib/helpers";
+import type { ActionDoc, CaseDoc } from "@/lib/types";
 
 type Tab = "actions" | "chat" | "log";
 
@@ -53,7 +60,7 @@ export default function LeadCase() {
   return (
     <div className="animate-rise">
       <Link href="/lead/cases" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-soft hover:text-ink">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Case queue
+        <ArrowLeft className="h-4 w-4" aria-hidden /> All cases
       </Link>
 
       <header className="mt-6 flex flex-wrap items-end justify-between gap-6 border-b border-line pb-8">
@@ -61,23 +68,29 @@ export default function LeadCase() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[13px] font-semibold tracking-airy text-ink-faint">{c.code}</span>
             {c.revealed ? <Badge tone="good">Identity shared</Badge> : <Badge tone="sealed">Identity sealed</Badge>}
-            {c.urgent && <Badge tone="urgent">Urgent</Badge>}
-            {needsAttention(c) && <Badge tone="attention">Untouched 48h+</Badge>}
+            {(c.urgent || c.risk === "high") && <Badge tone="urgent">High risk</Badge>}
+            {humanReasons(c, actions)
+              .filter((r) => r !== "High risk")
+              .map((r) => (
+                <Badge key={r} tone="attention">
+                  {r}
+                </Badge>
+              ))}
             {c.status === "resolved" && <Badge tone="good">Resolved</Badge>}
           </div>
           <h1 className="mt-3 text-[40px] sm:text-[48px]">{display}</h1>
           <p className="mt-2 text-[14.5px] text-ink-soft">
             Opened {formatDate(c.createdAt, true)}
-            {c.leadName ? ` · Circle Lead: ${c.leadName}` : " · No Circle Lead yet"}
+            {c.leadName ? ` · Wellbeing lead: ${c.leadName}` : " · Coordinated by SafeCircle AI"}
           </p>
         </div>
         <div className="flex gap-2">
           {!c.leadUid && (
             <button className="btn-primary" onClick={() => takeCase(c.id, profile)}>
-              Take this case
+              Step in on this case
             </button>
           )}
-          {c.leadUid && c.status !== "resolved" && (
+          {c.status !== "resolved" && (
             <button className="btn-quiet" onClick={() => setCaseStatus(c.id, "resolved")}>
               <Check className="h-4 w-4" aria-hidden /> Mark resolved
             </button>
@@ -92,10 +105,23 @@ export default function LeadCase() {
 
       <NextStep c={c} actions={actions} mine={mine} />
 
-      {c.urgent && (
+      {(c.urgent || c.risk === "high") && (
         <div className="mt-5">
           <CrisisPanel compact />
         </div>
+      )}
+
+      {c.plan && (
+        <section className="mt-5 bg-forest p-6 text-white sm:p-7">
+          <p className="flex items-center gap-2 text-[13px] font-semibold tracking-airy text-lime">
+            <Sparkles className="h-4 w-4" aria-hidden /> SafeCircle AI{c.plan.engine === "rules" ? " (offline planner)" : ""} · risk {c.risk ?? "low"}
+          </p>
+          <p className="mt-2 max-w-[80ch] text-[16px] leading-relaxed text-white/90">{c.summary}</p>
+          {c.riskReason && <p className="mt-2 text-[13.5px] text-white/65">Why this risk level: {c.riskReason}</p>}
+          {!!c.removedDepts?.length && (
+            <p className="mt-2 text-[13.5px] text-white/65">The student removed: {c.removedDepts.map((d) => circleById(d)?.name).join(", ")}</p>
+          )}
+        </section>
       )}
 
       <div className="mt-8 grid items-start gap-px bg-line xl:grid-cols-[minmax(0,1fr)_460px]">
@@ -145,17 +171,17 @@ export default function LeadCase() {
                     <EyeOff className="h-4 w-4" aria-hidden /> Sealed. Known as {c.alias}.
                   </p>
                   <p className="mt-1 text-[13px] text-white/70">
-                    Tasks for the attendance office, tutor and hostel need the student&rsquo;s roll number. Invite them to share it in the conversation when it&rsquo;s right.
+                    Tasks for the attendance office, tutor and hostel need the student&rsquo;s roll number. Those tasks wait automatically until the student shares it.
                   </p>
                 </div>
               )}
             </section>
 
             <section className="panel p-7">
-              <h2 className="text-[16px] font-semibold">Their circle</h2>
-              <p className="text-[13px] text-ink-faint">Set by the student. You can only send tasks inside it.</p>
+              <h2 className="text-[16px] font-semibold">Teams on this case</h2>
+              <p className="text-[13px] text-ink-faint">Confirmed by the student. Lime dot: may read the story.</p>
               <div className="mt-2 flex justify-center">
-                <CircleViz consent={c.consent} size={240} centerLabel={c.alias.split(" ")[0]} leadLabel="You" />
+                <CircleViz consent={c.consent} size={240} centerLabel={c.alias.split(" ")[0]} />
               </div>
             </section>
           </div>
@@ -164,7 +190,7 @@ export default function LeadCase() {
               <h2 id="mood" className="text-[16px] font-semibold">
                 Daily check-ins
               </h2>
-              <span className="text-[12.5px] text-ink-faint">Shared with Circle Leads only, never departments</span>
+              <span className="text-[12.5px] text-ink-faint">Shared with the wellbeing lead only, never departments</span>
             </div>
             {checkins.length === 0 ? (
               <p className="mt-3 text-[14px] text-ink-faint">No check-ins yet.</p>
@@ -199,20 +225,20 @@ export default function LeadCase() {
             ))}
           </div>
           <div key={tab} className="p-6 animate-fade-in">
-            {tab === "actions" && <ActionsPanel c={c} actions={actions} by={profile.name ?? "Circle Lead"} canAct={mine} />}
+            {tab === "actions" && <ActionsPanel c={c} actions={actions} by={profile.name ?? "Wellbeing lead"} />}
             {tab === "chat" && (
               <Chat
                 caseId={c.id}
                 me="lead"
-                myName={profile.name ?? "Circle Lead"}
+                myName={profile.name ?? "Wellbeing lead"}
                 emptyHint={`Start gently. ${c.alias} only sees your name.`}
                 disabled={!mine}
-                disabledHint="Take this case to message the student."
+                disabledHint="Step in on this case to message the student."
                 quickReplies={[
-                  `Hi, I'm ${profile.name}, your Circle Lead. I've read everything you wrote, so you won't need to repeat it.`,
+                  `Hi, I'm ${profile.name}, the wellbeing lead. I've read everything you wrote, so you won't need to repeat it.`,
                   "How are you feeling today?",
-                  "Would you be comfortable sharing your name and roll number? It lets me ask the attendance office or your tutor to help. Your story stays private.",
-                  "I've sent a task to the team. You'll see it move in your tracker.",
+                  "Some of your tasks are waiting for your roll number. Share it from Your identity whenever you're ready. Your story stays private.",
+                  "I've sorted out the problem the team flagged. You'll see it move in your tracker.",
                 ]}
               />
             )}
@@ -238,70 +264,120 @@ export default function LeadCase() {
   );
 }
 
-function ActionsPanel({ c, actions, by, canAct }: { c: CaseDoc; actions: any[]; by: string; canAct: boolean }) {
+function ActionsPanel({ c, actions, by }: { c: CaseDoc; actions: ActionDoc[]; by: string }) {
   const [open, setOpen] = useState(false);
-  const inCircle = CIRCLE.filter((m) => c.consent[m.id]);
-  const sorted = [...actions].sort((a, b) => (toDate(b.createdAt)?.getTime() ?? 0) - (toDate(a.createdAt)?.getTime() ?? 0));
+  const rank = { open: 0, blocked: 1, done: 2, cancelled: 3 } as const;
+  const sorted = [...actions].sort(
+    (a, b) => Number(!!b.flagged) - Number(!!a.flagged) || Number(isOverdue(b)) - Number(isOverdue(a)) || rank[a.status] - rank[b.status]
+  );
 
   return (
     <div>
-      {!canAct ? (
-        <p className="mb-4 bg-paper px-4 py-3 text-[13.5px] text-ink-soft">Take this case to send action cards.</p>
-      ) : !open ? (
-        <button className="btn-primary mb-4 w-full" onClick={() => setOpen(true)} disabled={inCircle.length === 0}>
-          <Plus className="h-4 w-4" aria-hidden /> New action card
+      <p className="mb-4 text-[13px] text-ink-soft">Created by SafeCircle AI from the student&rsquo;s confirmed plan. You can override anything here.</p>
+      {!open ? (
+        <button className="btn-quiet mb-4 w-full" onClick={() => setOpen(true)}>
+          <Plus className="h-4 w-4" aria-hidden /> Add a task
         </button>
       ) : (
-        <NewAction c={c} by={by} onDone={() => setOpen(false)} />
+        <NewTask c={c} by={by} actions={actions} onDone={() => setOpen(false)} />
       )}
-      {canAct && inCircle.length === 0 && <p className="mb-4 text-[13px] text-ink-faint">The student hasn&rsquo;t added any team to their circle yet.</p>}
 
       {sorted.length === 0 ? (
-        <p className="py-4 text-center text-[13.5px] text-ink-faint">No action cards yet.</p>
+        <p className="py-4 text-center text-[13.5px] text-ink-faint">No tasks yet. The student hasn&rsquo;t confirmed a plan.</p>
       ) : (
         <ul className="space-y-2">
-          {sorted.map((a) => (
-            <li key={a.id} className="bg-paper p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[12.5px] font-semibold text-ink-faint">{circleById(a.department)?.name}</p>
-                  <p className="text-[14px] font-semibold">{a.title}</p>
+          {sorted.map((a) => {
+            const late = isOverdue(a);
+            return (
+              <li key={a.id} className={cx("p-4", a.flagged ? "border border-amber bg-amber-soft" : late ? "bg-alarm-soft" : "bg-paper", a.status === "cancelled" && "opacity-50")}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[12.5px] font-semibold text-ink-faint">{circleById(a.department)?.name}</p>
+                    <p className={cx("text-[14px] font-semibold", a.status === "cancelled" && "line-through")}>{a.title}</p>
+                  </div>
+                  {a.status === "done" ? (
+                    <Badge tone="good">Done</Badge>
+                  ) : a.status === "blocked" ? (
+                    <Badge tone="sealed">Waiting</Badge>
+                  ) : a.status === "cancelled" ? (
+                    <Badge tone="neutral">Cancelled</Badge>
+                  ) : late ? (
+                    <Badge tone="urgent">Overdue</Badge>
+                  ) : (
+                    <Badge tone="neutral">In progress</Badge>
+                  )}
                 </div>
-                {a.status === "done" ? <Badge tone="good">Done</Badge> : <Badge tone="neutral">Open</Badge>}
-              </div>
-              <p className="mt-1 text-[12.5px] text-ink-faint">
-                {a.status === "done" ? `Done by ${a.doneBy ?? "department"} · ${formatDate(a.doneAt, true)}` : `Review by ${a.reviewDate}`}
-              </p>
-            </li>
-          ))}
+                <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-ink-faint">
+                  {a.status === "done" ? (
+                    `Done by ${a.doneBy ?? "department"} · ${formatDate(a.doneAt, true)}`
+                  ) : a.status === "blocked" ? (
+                    a.blockedReason === "identity" ? (
+                      <>
+                        <Fingerprint className="h-3.5 w-3.5" aria-hidden /> Waiting for the student&rsquo;s roll number
+                      </>
+                    ) : (
+                      <>
+                        <Clock className="h-3.5 w-3.5" aria-hidden /> After: {a.waitingFor?.join(", ")}
+                      </>
+                    )
+                  ) : (
+                    `Due ${a.reviewDate} · from ${a.createdBy ?? "SafeCircle AI"}`
+                  )}
+                </p>
+                {a.flagged && (
+                  <p className="mt-2 flex items-start gap-1.5 text-[13px]">
+                    <Flag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber" aria-hidden />
+                    <span>
+                      <span className="font-semibold">{a.flaggedBy}:</span> &ldquo;{a.flagReason}&rdquo;
+                    </span>
+                  </p>
+                )}
+                {(a.status === "open" || a.status === "blocked") && (
+                  <div className="mt-3 flex flex-wrap gap-2 text-[12.5px]">
+                    {a.flagged && (
+                      <button className="chip border border-ink bg-white py-1" onClick={() => resolveFlag(a.id)}>
+                        <Check className="h-3 w-3" aria-hidden /> Mark flag handled
+                      </button>
+                    )}
+                    {a.status === "blocked" && (
+                      <button
+                        className="chip border border-line-strong bg-white py-1"
+                        onClick={() => updateDoc(doc(db, "actions", a.id), { status: "open", blockedReason: null })}
+                      >
+                        Start it now
+                      </button>
+                    )}
+                    <button className="chip border border-line-strong bg-white py-1" onClick={() => cancelTask(a.id)}>
+                      <X className="h-3 w-3" aria-hidden /> Cancel task
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
   );
 }
 
-function NewAction({ c, by, onDone }: { c: CaseDoc; by: string; onDone: () => void }) {
-  const inCircle = CIRCLE.filter((m) => c.consent[m.id]);
-  const firstUsable = inCircle.find((m) => !m.needsIdentity || c.revealed) ?? inCircle[0];
-  const [dept, setDept] = useState<DeptId>(firstUsable.id);
-  const member = circleById(dept)!;
-  const blocked = member.needsIdentity && !c.revealed;
-  const [title, setTitle] = useState(member.templates[0]);
+function NewTask({ c, by, actions, onDone }: { c: CaseDoc; by: string; actions: ActionDoc[]; onDone: () => void }) {
+  const [kind, setKind] = useState<TaskKind>(CATALOG[0].kind);
   const [note, setNote] = useState("");
-  const twoWeeks = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
-  const [review, setReview] = useState(twoWeeks);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const cat = CATALOG.find((x) => x.kind === kind)!;
+  const member = circleById(cat.dept)!;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      await createAction(c, { department: dept, title: title.trim(), note: note.trim(), reviewDate: formatDate(new Date(review)), by });
+      await leadAddTask(c, kind, note.trim(), by, actions);
       onDone();
     } catch (err: any) {
-      setError(err?.code === "permission-denied" ? "Blocked by the student's consent rules." : err?.message);
+      setError(err?.code === "permission-denied" ? "Blocked by the security rules." : err?.message);
       setBusy(false);
     }
   }
@@ -309,74 +385,36 @@ function NewAction({ c, by, onDone }: { c: CaseDoc; by: string; onDone: () => vo
   return (
     <form onSubmit={submit} className="mb-5 space-y-4 border border-ink p-5 animate-fade-in">
       <div>
-        <label htmlFor="dept" className="label">
-          Send to
+        <label htmlFor="kind" className="label">
+          Task
         </label>
-        <select
-          id="dept"
-          className="field"
-          value={dept}
-          onChange={(e) => {
-            const d = e.target.value as DeptId;
-            setDept(d);
-            setTitle(circleById(d)!.templates[0]);
-          }}
-        >
-          {inCircle.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-              {m.needsIdentity && !c.revealed ? " (needs identity)" : ""}
-            </option>
+        <select id="kind" className="field" value={kind} onChange={(e) => setKind(e.target.value as TaskKind)}>
+          {CIRCLE.map((m) => (
+            <optgroup key={m.id} label={m.name}>
+              {CATALOG.filter((x) => x.dept === m.id).map((x) => (
+                <option key={x.kind} value={x.kind}>
+                  {x.title}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
         <p className="mt-1 text-[12.5px] text-ink-soft">
-          {member.access === "story" ? "This team can also read the story, because the student allowed it." : "This team will see the task only. Never the story."}
+          {member.access === "story" ? "This team can read the story." : "This team sees the task only, never the story."}
+          {member.needsIdentity && !c.revealed ? " It will wait until the student shares their roll number." : ""}
+          {!c.consent[cat.dept] ? ` ${member.name} will be added to the case.` : ""}
         </p>
       </div>
-      {blocked ? (
-        <p className="border-l-2 border-amber bg-amber-soft px-3 py-2 text-[13px] text-amber">
-          {member.name} works with official records, so it needs the student&rsquo;s roll number. Ask {c.alias} to share their identity first.
-        </p>
-      ) : (
-        <>
-          <div>
-            <label htmlFor="title" className="label">
-              Task
-            </label>
-            <input id="title" required className="field" value={title} onChange={(e) => setTitle(e.target.value)} />
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {member.templates.map((t) => (
-                <button type="button" key={t} onClick={() => setTitle(t)} className="chip border border-line-strong bg-white py-1 text-ink-soft hover:border-ink hover:text-ink">
-                  {t}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <label htmlFor="note" className="label">
-              Note for the team (optional)
-            </label>
-            <textarea
-              id="note"
-              rows={2}
-              className="field"
-              placeholder="Practical details only. Don't include anything from the story."
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="review" className="label">
-              Review by
-            </label>
-            <input id="review" type="date" className="field" value={review} onChange={(e) => setReview(e.target.value)} />
-          </div>
-        </>
-      )}
+      <div>
+        <label htmlFor="note" className="label">
+          Note for the team (optional)
+        </label>
+        <textarea id="note" rows={2} className="field" placeholder="Practical details only. Nothing from the story." value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
       <ErrorNote>{error}</ErrorNote>
       <div className="flex gap-2">
-        <button type="submit" className="btn-primary" disabled={busy || blocked}>
-          {busy ? "Sending…" : "Send action card"}
+        <button type="submit" className="btn-primary" disabled={busy}>
+          {busy ? "Adding…" : "Add task"}
         </button>
         <button type="button" className="btn-ghost" onClick={onDone}>
           Cancel
@@ -386,18 +424,19 @@ function NewAction({ c, by, onDone }: { c: CaseDoc; by: string; onDone: () => vo
   );
 }
 
-function NextStep({ c, actions, mine }: { c: CaseDoc; actions: any[]; mine: boolean }) {
-  const recordTeamsInCircle = CIRCLE.some((m) => m.needsIdentity && c.consent[m.id]);
-  const done = actions.filter((a) => a.status === "done").length;
+function NextStep({ c, actions, mine }: { c: CaseDoc; actions: ActionDoc[]; mine: boolean }) {
+  const reasons = humanReasons(c, actions);
+  const live = actions.filter((a) => a.status !== "cancelled");
+  const done = live.filter((a) => a.status === "done").length;
   let text: string;
   if (c.status === "resolved") text = "This case is resolved. The student can still message you, and you can reopen it at any time.";
-  else if (!c.leadUid) text = "Press Take this case. The student's tracker will show your name straight away, so they know someone has it.";
-  else if (!mine) text = `${c.leadName} owns this case. You can read it, but only they can message the student or send action cards.`;
-  else if (actions.length === 0 && recordTeamsInCircle && !c.revealed)
-    text = "Say hello in Conversation. Attendance, tutor and hostel tasks unlock once the student shares their identity; counselling and anti-ragging cards can be sent now.";
-  else if (actions.length === 0) text = "Send action cards to the teams in the student's circle. Each team sees only its own task.";
-  else if (done < actions.length) text = `Waiting on departments: ${done} of ${actions.length} tasks done. You can add more action cards any time.`;
-  else text = "Every task is done. Check in with the student in Conversation, then mark the case resolved.";
+  else if (reasons.includes("High risk") && !c.leadUid) text = "High risk. Step in now and message the student. The AI's tasks are already running in parallel.";
+  else if (reasons.includes("Flagged by a department")) text = "A department needs a decision. Read the flag in Tasks, sort it out, then mark it handled, or cancel and add a better task.";
+  else if (reasons.includes("Task overdue")) text = "A task is past its deadline. Nudge the department, or cancel it and add an alternative.";
+  else if (reasons.includes("Student asked for a person") && !mine) text = "The student asked for a person. Step in and say hello in Chat.";
+  else if (!c.leadUid) text = `Nothing needed from you. SafeCircle AI is coordinating ${live.length} task${live.length === 1 ? "" : "s"}; ${done} done.`;
+  else if (done < live.length) text = `Waiting on departments: ${done} of ${live.length} tasks done. Blocked tasks start automatically.`;
+  else text = "Every task is done. Check in with the student, then mark the case resolved.";
   return (
     <p className="mt-6 flex items-start gap-3 bg-lime px-5 py-4 text-[14.5px] text-ink" role="status">
       <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />

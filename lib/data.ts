@@ -24,6 +24,9 @@ import {
   updateProfile,
 } from "firebase/auth";
 import { auth, db } from "./firebase";
+import { writeBatch, arrayUnion, Timestamp } from "firebase/firestore";
+import { CATALOG, catalogByKind, DEPENDENCY_RULES, IDENTITY_GATED, Plan, TaskKind } from "./plan";
+import { circleById } from "./constants";
 import { makeAlias, makeCode } from "./helpers";
 import type { ActionDoc, CaseDoc, CheckinDoc, Consent, Identity, LogDoc, MessageDoc, Profile } from "./types";
 import type { DeptId, TagId } from "./constants";
@@ -43,9 +46,14 @@ export async function startAnonymous() {
   await ensureStudentProfile(cred.user.uid);
 }
 
-export async function signUpStudent(email: string, password: string) {
+export async function signUpStudent(email: string, password: string, who?: { name: string; roll: string; program: string }) {
   const cred = await createUserWithEmailAndPassword(auth, email, password);
   await ensureStudentProfile(cred.user.uid);
+  if (who) await updateDoc(doc(db, "users", cred.user.uid), { name: who.name, roll: who.roll, program: who.program, verified: true });
+}
+
+export async function saveStudentDetails(uid: string, who: { name: string; roll: string; program: string }) {
+  await updateDoc(doc(db, "users", uid), { name: who.name, roll: who.roll, program: who.program });
 }
 
 export async function signIn(email: string, password: string) {
@@ -87,39 +95,6 @@ export async function joinStaff(input: {
 
 /* ---------- Cases ---------- */
 
-export async function createCase(input: {
-  uid: string;
-  alias: string;
-  story: string;
-  tags: TagId[];
-  urgent: boolean;
-  consent: Consent;
-}) {
-  const code = makeCode();
-  const firstLine = input.story.trim().split(/[.\n!?]/)[0].slice(0, 90);
-  const ref = await addDoc(collection(db, "cases"), {
-    studentUid: input.uid,
-    alias: input.alias,
-    code,
-    title: firstLine || "New case",
-    tags: input.tags,
-    urgent: input.urgent,
-    status: "new",
-    consent: input.consent,
-    revealed: false,
-    identity: null,
-    leadUid: null,
-    leadName: null,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-  await setDoc(doc(db, "cases", ref.id, "private", "story"), {
-    text: input.story,
-    createdAt: serverTimestamp(),
-  });
-  return { id: ref.id, code };
-}
-
 export async function updateConsent(caseId: string, consent: Consent) {
   await updateDoc(doc(db, "cases", caseId), { consent, updatedAt: serverTimestamp() });
 }
@@ -131,7 +106,7 @@ export async function revealIdentity(caseId: string, identity: Identity) {
 export async function takeCase(caseId: string, lead: Profile) {
   await updateDoc(doc(db, "cases", caseId), {
     leadUid: lead.uid,
-    leadName: lead.name ?? "Circle Lead",
+    leadName: lead.name ?? "Wellbeing lead",
     status: "active",
     firstContactAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -155,9 +130,16 @@ export async function setCaseStatus(caseId: string, status: "active" | "resolved
   await updateDoc(doc(db, "cases", caseId), { status, updatedAt: serverTimestamp() });
 }
 
-export async function readStory(caseId: string) {
+/** The story, with anything the student added later appended in order. */
+export async function readStory(caseId: string, withAdditions = true) {
   const snap = await getDoc(doc(db, "cases", caseId, "private", "story"));
-  return snap.exists() ? (snap.data().text as string) : "";
+  if (!snap.exists()) return "";
+  const d = snap.data();
+  if (!withAdditions || !d.additions?.length) return d.text as string;
+  const adds = (d.additions as { text: string; at: any }[])
+    .map((a) => `Added later (${a.at?.toDate ? a.at.toDate().toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "later"}): ${a.text}`)
+    .join("\n\n");
+  return `${d.text}\n\n${adds}`;
 }
 
 /* ---------- Conversation ---------- */
@@ -199,7 +181,7 @@ export async function logAccess(input: { caseId: string; studentUid: string; act
       studentUid: input.studentUid,
       actorUid: input.actor.uid,
       actorName: input.actor.name ?? "Staff",
-      actorRole: input.actor.role === "lead" ? "Circle Lead" : input.actor.department ?? "Department",
+      actorRole: input.actor.role === "lead" ? "Wellbeing lead" : input.actor.department ?? "Department",
       what: input.what,
       at: serverTimestamp(),
     });
@@ -348,4 +330,256 @@ export function useInbox(caseIds: string[], me: "student" | "lead") {
   });
   void tick;
   return { entries, totalUnread: entries.reduce((s, e) => s + e.unread, 0) };
+}
+
+/* =====================================================================
+   AI-coordinated cases
+   ===================================================================== */
+
+
+export class DailyLimitError extends Error {}
+
+/** Creates the case and stamps the daily limit in one atomic write. The rules refuse a second new case within 24 hours. */
+export async function createCaseV2(input: { uid: string; alias: string; story: string }) {
+  const code = makeCode();
+  const firstLine = input.story.trim().split(/[.\n!?]/)[0].slice(0, 90);
+  const ref = doc(collection(db, "cases"));
+  const batch = writeBatch(db);
+  batch.set(ref, {
+    studentUid: input.uid,
+    alias: input.alias,
+    code,
+    title: firstLine || "New case",
+    tags: [],
+    urgent: false,
+    risk: "low",
+    status: "new",
+    planStatus: "analysing",
+    consent: { counselling: false, anti_ragging: false, attendance: false, academics: false, hostel: false },
+    revealed: false,
+    identity: null,
+    leadUid: null,
+    leadName: null,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(db, "users", input.uid), { lastCaseAt: serverTimestamp() });
+  try {
+    await batch.commit();
+  } catch (e: any) {
+    if (e?.code === "permission-denied") throw new DailyLimitError("daily-limit");
+    throw e;
+  }
+  await setDoc(doc(db, "cases", ref.id, "private", "story"), { text: input.story, additions: [], createdAt: serverTimestamp() });
+  return { id: ref.id, code };
+}
+
+/** Calls the server-side AI planner. Works without a Gemini key (rule-based fallback). */
+export async function analyzeStory(story: string, extra?: { addition?: string; existingKinds?: string[] }): Promise<Plan> {
+  const token = await auth.currentUser?.getIdToken();
+  const r = await fetch("/api/analyze", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ story, ...extra }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j?.error ?? "The planner couldn't be reached. Try again.");
+  return j.plan as Plan;
+}
+
+export async function savePlan(caseId: string, plan: Plan) {
+  await updateDoc(doc(db, "cases", caseId), {
+    plan,
+    summary: plan.summary,
+    risk: plan.risk,
+    riskReason: plan.riskReason,
+    tags: plan.tags,
+    urgent: plan.risk === "high",
+    planStatus: "review",
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/** Turns confirmed plan items into action cards, applying identity gates and dependency rules. */
+async function createTasks(c: { id: string; studentUid: string; code: string; revealed: boolean; identity: any; risk?: string }, plan: Plan, keep: Set<string>, existing: { id: string; kind?: string; status: string }[] = []) {
+  const label = c.revealed && c.identity ? `${c.identity.name} · Roll ${c.identity.roll}` : `Case ${c.code} (identity sealed)`;
+  const items = plan.departments
+    .filter((d) => keep.has(d.dept))
+    .flatMap((d) => d.tasks.map((t) => ({ dept: d.dept, reason: d.reason, kind: t.kind, note: t.note, ref: doc(collection(db, "actions")) })));
+  const all = [...existing.filter((e) => e.status !== "cancelled").map((e) => ({ id: e.id, kind: e.kind, status: e.status })), ...items.map((i) => ({ id: i.ref.id, kind: i.kind, status: "new" }))];
+  const unblocks: Record<string, string[]> = {};
+
+  const docs = items.map((i) => {
+    const rule = DEPENDENCY_RULES.find((r) => r.kind === i.kind);
+    // Wait only on tasks that can actually start: never on one blocked by the student's identity,
+    // or an anonymous student's inquiry would wait forever.
+    const deps = rule
+      ? all.filter(
+          (x) =>
+            rule.waitsFor.includes(x.kind as TaskKind) &&
+            x.status !== "done" &&
+            (c.revealed || !IDENTITY_GATED.includes(catalogByKind(x.kind ?? "")?.dept as any))
+        )
+      : [];
+    deps.forEach((d) => (unblocks[d.id] = [...(unblocks[d.id] ?? []), i.ref.id]));
+    const gated = IDENTITY_GATED.includes(i.dept) && !c.revealed;
+    const cat = catalogByKind(i.kind)!;
+    const sla = c.risk === "high" ? Math.min(cat.slaHours, 12) : cat.slaHours;
+    return {
+      ref: i.ref,
+      data: {
+        caseId: c.id,
+        studentUid: c.studentUid,
+        department: i.dept,
+        kind: i.kind,
+        title: cat.title,
+        note: i.note,
+        reason: i.reason,
+        reviewDate: formatShort(new Date(Date.now() + sla * 3600e3)),
+        dueAt: Timestamp.fromDate(new Date(Date.now() + sla * 3600e3)),
+        status: gated || deps.length ? "blocked" : "open",
+        blockedReason: gated ? "identity" : deps.length ? "dependency" : null,
+        dependsOn: deps.map((d) => d.id),
+        waitingFor: deps.map((d) => {
+          const k = catalogByKind(d.kind ?? "");
+          return k ? `${circleById(k.dept)?.name}: ${k.title}` : "Another task";
+        }),
+        unblocks: [] as string[],
+        studentLabel: label,
+        createdBy: "SafeCircle AI",
+        flagged: false,
+        createdAt: serverTimestamp(),
+      },
+    };
+  });
+  docs.forEach((d) => (d.data.unblocks = unblocks[d.ref.id] ?? []));
+  for (const d of docs) await setDoc(d.ref, d.data);
+  // Existing tasks that now unblock new ones need to know about it.
+  for (const e of existing) if (unblocks[e.id]) await updateDoc(doc(db, "actions", e.id), { unblocks: arrayUnion(...unblocks[e.id]) }).catch(() => {});
+  return docs.length;
+}
+
+function formatShort(d: Date) {
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+/** Student confirms the AI's plan, optionally removing teams. */
+export async function confirmPlan(c: CaseDoc, plan: Plan, removed: string[]) {
+  const keep = new Set(plan.departments.map((d) => d.dept).filter((d) => !removed.includes(d)));
+  const consent: Consent = { counselling: false, anti_ragging: false, attendance: false, academics: false, hostel: false };
+  keep.forEach((d) => (consent[d as keyof Consent] = true));
+  await updateDoc(doc(db, "cases", c.id), {
+    consent,
+    removedDepts: removed,
+    planStatus: "confirmed",
+    status: "active",
+    confirmedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return createTasks({ ...c, risk: plan.risk }, plan, keep);
+}
+
+/** "Add what I missed": appends to the story, then adds only the new tasks the AI finds. */
+export async function addToStory(c: CaseDoc, text: string, existing: ActionDoc[]) {
+  await updateDoc(doc(db, "cases", c.id, "private", "story"), { additions: arrayUnion({ text, at: Timestamp.now() }) });
+  const story = await readStory(c.id, false);
+  const plan = await analyzeStory(story, { addition: text, existingKinds: existing.filter((a) => a.status !== "cancelled").map((a) => a.kind ?? "") });
+  return plan;
+}
+
+export async function confirmAddition(c: CaseDoc, plan: Plan, existing: ActionDoc[]) {
+  const keep = new Set(plan.departments.map((d) => d.dept));
+  const consent = { ...c.consent };
+  keep.forEach((d) => (consent[d as keyof Consent] = true));
+  const tags = Array.from(new Set([...(c.tags ?? []), ...plan.tags]));
+  const n = plan.departments.reduce((s, d) => s + d.tasks.length, 0);
+  await updateDoc(doc(db, "cases", c.id), {
+    consent,
+    tags,
+    risk: c.risk === "high" || plan.risk === "high" ? "high" : plan.risk === "medium" || c.risk === "medium" ? "medium" : "low",
+    urgent: c.urgent || plan.risk === "high",
+    updates: arrayUnion({ at: Timestamp.now(), text: n ? `You added more detail. ${n} new task${n > 1 ? "s" : ""} went to ${keep.size} team${keep.size > 1 ? "s" : ""}.` : "You added more detail. Your existing tasks already cover it, and the teams can see the update." }),
+    updatedAt: serverTimestamp(),
+  });
+  return createTasks({ ...c, consent } as any, plan, keep, existing);
+}
+
+/** After a student shares their identity, identity-gated tasks open (or wait on their dependencies). */
+export async function unlockIdentityTasks(c: CaseDoc, identity: Identity, actions: ActionDoc[]) {
+  const label = `${identity.name} · Roll ${identity.roll}`;
+  for (const a of actions) {
+    if (a.status === "cancelled" || a.status === "done") continue;
+    if (a.status === "blocked" && a.blockedReason === "identity") {
+      const waiting = (a.dependsOn ?? []).some((id) => actions.find((x) => x.id === id)?.status !== "done");
+      await updateDoc(doc(db, "actions", a.id), { status: waiting ? "blocked" : "open", blockedReason: waiting ? "dependency" : null, studentLabel: label });
+    } else {
+      await updateDoc(doc(db, "actions", a.id), { studentLabel: label }).catch(() => {});
+    }
+  }
+}
+
+/** Department completes a task; anything waiting only on it unblocks automatically. */
+export async function completeTask(a: ActionDoc, by: string) {
+  await updateDoc(doc(db, "actions", a.id), { status: "done", doneAt: serverTimestamp(), doneBy: by, flagged: false });
+  for (const id of a.unblocks ?? []) {
+    // The rules only allow this when every dependency of `id` is done; otherwise it stays blocked.
+    await updateDoc(doc(db, "actions", id), { status: "open", blockedReason: null }).catch(() => {});
+  }
+}
+
+export async function flagTask(a: ActionDoc, reason: string, by: string) {
+  await updateDoc(doc(db, "actions", a.id), { flagged: true, flagReason: reason, flaggedBy: by, flaggedAt: serverTimestamp() });
+}
+
+export async function resolveFlag(actionId: string) {
+  await updateDoc(doc(db, "actions", actionId), { flagged: false });
+}
+
+export async function cancelTask(actionId: string) {
+  await updateDoc(doc(db, "actions", actionId), { status: "cancelled", flagged: false });
+}
+
+export async function requestHuman(caseId: string) {
+  await updateDoc(doc(db, "cases", caseId), { wantsHuman: true, updatedAt: serverTimestamp() });
+}
+
+/** Lead adds a task by hand (override). */
+export async function leadAddTask(c: CaseDoc, kind: TaskKind, note: string, leadName: string, existing: ActionDoc[]) {
+  const cat = CATALOG.find((x) => x.kind === kind)!;
+  const plan: Plan = {
+    summary: "",
+    risk: (c.risk as any) ?? "low",
+    riskReason: "",
+    tags: [],
+    engine: "rules",
+    departments: [{ dept: cat.dept, reason: `Added by ${leadName}`, tasks: [{ kind, note }] }],
+  };
+  const consent = { ...c.consent, [cat.dept]: true };
+  await updateDoc(doc(db, "cases", c.id), { consent, updatedAt: serverTimestamp() });
+  return createTasks({ ...c, consent } as any, plan, new Set([cat.dept]), existing);
+}
+
+export function isOverdue(a: ActionDoc) {
+  const d = toDateSafe(a.dueAt);
+  return a.status === "open" && !!d && d.getTime() < Date.now();
+}
+
+function toDateSafe(v: any): Date | null {
+  if (!v) return null;
+  if (typeof v.toDate === "function") return v.toDate();
+  if (typeof v.seconds === "number") return new Date(v.seconds * 1000);
+  return null;
+}
+
+/** Why (if at all) a case needs a human: high risk, a department flag, an overdue task, or the student asked. */
+export function humanReasons(c: CaseDoc, actions: ActionDoc[]) {
+  const mine = actions.filter((a) => a.caseId === c.id && a.status !== "cancelled");
+  const r: string[] = [];
+  if (c.status === "resolved") return r;
+  if (c.risk === "high" || c.urgent) r.push("High risk");
+  if (c.wantsHuman) r.push("Student asked for a person");
+  if (mine.some((a) => a.flagged)) r.push("Flagged by a department");
+  if (mine.some(isOverdue)) r.push("Task overdue");
+  if (c.planStatus === "review" && Date.now() - (toDateSafe(c.updatedAt)?.getTime() ?? Date.now()) > 24 * 3600e3) r.push("Plan not confirmed");
+  return r;
 }

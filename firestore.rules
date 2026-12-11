@@ -15,6 +15,27 @@ service cloud.firestore {
     function isStaff() { return isLead() || isDept(); }
     function caseData(caseId) { return get(/databases/$(database)/documents/cases/$(caseId)).data; }
     function ownsCase(caseId) { return signedIn() && caseData(caseId).studentUid == uid(); }
+    function actionDoc(id) { return get(/databases/$(database)/documents/actions/$(id)).data; }
+    // Hours between new cases (config/limits.newCaseHours, default 24). Additions are never limited.
+    function newCaseHours() {
+      return exists(/databases/$(database)/documents/config/limits)
+        ? get(/databases/$(database)/documents/config/limits).data.newCaseHours : 24;
+    }
+    function gated(dept) { return dept in ['attendance', 'academics', 'hostel']; }
+    // Every task this one waits for is done (plans keep at most 3 dependencies per task).
+    function depsDone(deps) {
+      return deps.size() == 0 || (
+        actionDoc(deps[0]).status == 'done'
+        && (deps.size() < 2 || actionDoc(deps[1]).status == 'done')
+        && (deps.size() < 3 || actionDoc(deps[2]).status == 'done')
+        && deps.size() <= 3
+      );
+    }
+    // A blocked task may open only when its dependencies are done and, for record teams, identity is shared.
+    function canOpen(a) {
+      return depsDone(a.get('dependsOn', []))
+        && (!gated(a.department) || caseData(a.caseId).revealed == true);
+    }
 
     // ---------- Profiles ----------
     // Students get a random alias. Staff accounts need the staff access code.
@@ -26,10 +47,22 @@ service cloud.firestore {
         (request.resource.data.role in ['lead', 'dept']
          && request.resource.data.staffCode == get(/databases/$(database)/documents/config/staff).data.code)
       );
-      // Nobody can change their own role.
-      allow update: if signedIn() && uid() == userId && request.resource.data.role == resource.data.role;
+      // Nobody can change their own role. lastCaseAt (the one-new-case-a-day limit) can only be
+      // stamped with the server time, and only once the previous case is older than the limit.
+      allow update: if signedIn() && uid() == userId
+        && request.resource.data.role == resource.data.role
+        && (
+          request.resource.data.get('lastCaseAt', null) == resource.data.get('lastCaseAt', null)
+          || (
+            request.resource.data.lastCaseAt == request.time
+            && (
+              resource.data.get('lastCaseAt', null) == null
+              || request.time > resource.data.lastCaseAt + duration.value(newCaseHours(), 'h')
+            )
+          )
+        );
 
-      // Daily mood check-ins: written by the student, readable by them and by Circle Leads
+      // Daily mood check-ins: written by the student, readable by them and by the wellbeing lead
       // (an early signal for anyone who already has a case). Departments never see them.
       match /checkins/{day} {
         allow read: if (signedIn() && uid() == userId) || isLead();
@@ -38,22 +71,32 @@ service cloud.firestore {
     }
 
     // ---------- Cases ----------
-    // Readable by the student who owns it and by Circle Leads. Departments can never read a case.
+    // Readable by the student who owns it and by the wellbeing lead. Departments can never read a case.
     match /cases/{caseId} {
       allow read: if signedIn() && (resource.data.studentUid == uid() || isLead());
 
+      // A new case must be written in the same batch that stamps users/{uid}.lastCaseAt,
+      // which the profile rule only allows once a day.
       allow create: if signedIn()
         && request.resource.data.studentUid == uid()
         && request.resource.data.revealed == false
-        && request.resource.data.leadUid == null;
+        && request.resource.data.leadUid == null
+        && getAfter(userPath()).data.get('lastCaseAt', null) == request.time;
 
-      // Students may only change their circle, reveal themselves, or touch updatedAt.
-      // Once revealed, identity can't be hidden again by the client.
+      // Students may write the AI's plan, their circle, reveal themselves, add updates, or ask for a person.
+      // They can't hide identity again, lower a high-risk rating, or clear urgency.
       allow update: if isLead() || (
         signedIn() && resource.data.studentUid == uid()
         && request.resource.data.studentUid == resource.data.studentUid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consent', 'revealed', 'identity', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'consent', 'revealed', 'identity', 'updatedAt', 'plan', 'summary', 'risk', 'riskReason', 'tags',
+          'urgent', 'planStatus', 'status', 'removedDepts', 'confirmedAt', 'wantsHuman', 'updates'
+        ])
         && (resource.data.revealed == false || request.resource.data.revealed == true)
+        && (resource.data.get('risk', 'low') != 'high' || request.resource.data.get('risk', 'low') == 'high')
+        && (resource.data.get('urgent', false) == false || request.resource.data.get('urgent', false) == true)
+        && (request.resource.data.status == resource.data.status || (resource.data.status == 'new' && request.resource.data.status == 'active'))
+        && request.resource.data.get('leadUid', null) == resource.data.get('leadUid', null)
       );
 
       // The story. Story-access departments may read it ONLY if the student put them in the circle.
@@ -65,9 +108,13 @@ service cloud.firestore {
         );
         allow create: if signedIn()
           && getAfter(/databases/$(database)/documents/cases/$(caseId)).data.studentUid == uid();
+        // "Add what I missed": the student can only append to the additions list.
+        allow update: if ownsCase(caseId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['additions'])
+          && request.resource.data.text == resource.data.text;
       }
 
-      // Conversation between the student and the Circle Lead only.
+      // Conversation between the student and the wellbeing lead only.
       match /messages/{messageId} {
         allow read: if ownsCase(caseId) || isLead();
         allow create: if (ownsCase(caseId) && request.resource.data.from == 'student')
@@ -75,9 +122,9 @@ service cloud.firestore {
       }
     }
 
-    // ---------- Action cards ----------
-    // A department sees only cards addressed to it. A Circle Lead can only send a card to a
-    // team inside the student's circle, and record-touching teams need the identity revealed.
+    // ---------- Tasks ----------
+    // A department sees only tasks addressed to it. Tasks go only to teams on the student's
+    // confirmed plan; record teams stay blocked until the identity is shared.
     match /actions/{actionId} {
       allow read: if signedIn() && (
         isLead()
@@ -85,19 +132,45 @@ service cloud.firestore {
         || (isDept() && resource.data.department == me().department)
       );
 
-      allow create: if isLead()
+      // Tasks come from the AI plan (written in the student's session, labelled "SafeCircle AI")
+      // or from the human wellbeing lead. Either way: only teams the student kept in their circle,
+      // and record teams stay blocked until the student shares their identity.
+      allow create: if (isLead() || (
+          signedIn()
+          && request.resource.data.studentUid == uid()
+          && request.resource.data.createdBy == 'SafeCircle AI'
+        ))
         && caseData(request.resource.data.caseId).consent[request.resource.data.department] == true
         && caseData(request.resource.data.caseId).studentUid == request.resource.data.studentUid
-        && (
-          !(request.resource.data.department in ['attendance', 'academics', 'hostel'])
-          || caseData(request.resource.data.caseId).revealed == true
-        );
+        && request.resource.data.status in ['open', 'blocked']
+        && request.resource.data.get('dependsOn', []).size() <= 3
+        && (request.resource.data.status == 'blocked' || canOpen(request.resource.data));
 
-      allow update: if isLead() || (
-        isDept()
-        && resource.data.department == me().department
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'doneBy'])
-      );
+      allow update: if isLead()
+        // Departments: complete their own tasks, or flag one for a human.
+        || (
+          isDept()
+          && resource.data.department == me().department
+          && resource.data.status in ['open', 'done']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'doneBy', 'flagged', 'flagReason', 'flaggedBy', 'flaggedAt'])
+          && request.resource.data.status in ['open', 'done']
+        )
+        // Automatic unblocking: when a department finishes, it may open tasks that were waiting
+        // on it, but only if every dependency is done (checked here, not in the app).
+        || (
+          isStaff()
+          && resource.data.status == 'blocked'
+          && request.resource.data.status == 'open'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'blockedReason'])
+          && canOpen(request.resource.data)
+        )
+        // The student: relabel tasks after sharing identity, keep blocked tasks blocked, link new dependants.
+        || (
+          resource.data.studentUid == uid()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['studentLabel', 'unblocks', 'blockedReason', 'status'])
+          && (request.resource.data.status == resource.data.status
+              || (resource.data.status == 'blocked' && request.resource.data.status == 'open' && canOpen(request.resource.data)))
+        );
     }
 
     // ---------- Server-only configuration ----------

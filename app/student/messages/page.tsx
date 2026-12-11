@@ -28,11 +28,11 @@ export default function Messages() {
 
   return (
     <div>
-      <PageHead eyebrow="Messages" title="Talk with your Circle Lead" help="One conversation per case. Your Circle Lead only knows you by your alias until you choose otherwise." />
+      <PageHead eyebrow="Messages" title="Talk to a person" help="One conversation per case with the wellbeing lead, a real person. They only know you by your alias until you choose otherwise." />
       {cases.length === 0 ? (
         <Empty
           title="No conversations yet"
-          body="Once you share a case, your Circle Lead will message you here."
+          body="Once you start a plan, you can talk to the wellbeing lead here."
           action={
             <Link href="/student/new" className="btn-primary">
               Tell your story
@@ -55,7 +55,7 @@ export default function Messages() {
                     <span className={cx("mt-1 h-2.5 w-2.5 shrink-0 rounded-full", e?.unread ? "bg-ink animate-pulse-ring" : "bg-transparent")} aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[14.5px] font-semibold">{x.leadName ?? "Waiting for a Circle Lead"}</span>
+                        <span className="truncate text-[14.5px] font-semibold">{x.leadName ?? "Wellbeing lead"}</span>
                         {!!e?.unread && <span className="chip bg-ink text-white">{e.unread}</span>}
                       </span>
                       <span className="block truncate text-[12.5px] text-ink-faint">{x.code}</span>
@@ -72,7 +72,7 @@ export default function Messages() {
               <div key={c.id} className="flex h-full flex-col animate-fade-in">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
                   <div>
-                    <p className="text-[16px] font-semibold">{c.leadName ?? "Your Circle Lead"}</p>
+                    <p className="text-[16px] font-semibold">{c.leadName ?? "Wellbeing lead"}</p>
                     <p className="truncate text-[13px] text-ink-faint">
                       {c.code}: {c.title}
                     </p>
@@ -85,7 +85,7 @@ export default function Messages() {
                   caseId={c.id}
                   me="student"
                   myName={c.alias}
-                  emptyHint={c.leadName ? `Say hello to ${c.leadName}. They only know you as ${c.alias}.` : "Your Circle Lead will message you here soon. You can write first if you like."}
+                  emptyHint={c.leadName ? `Say hello to ${c.leadName}. They only know you as ${c.alias}.` : "Write here to reach the wellbeing lead, a real person."}
                 />
               </div>
             ) : (

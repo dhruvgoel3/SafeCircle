@@ -7,7 +7,7 @@ import { saveCheckin, todayKey, useCheckins } from "@/lib/data";
 import { cx, formatDate } from "@/lib/helpers";
 import type { CheckinDoc } from "@/lib/types";
 
-/** One tap a day. The trend is shared with the student's Circle Lead only. */
+/** One tap a day. The trend is shared with the wellbeing lead only. */
 export default function Checkin({ uid }: { uid: string }) {
   const { items } = useCheckins(uid);
   const today = items.find((c) => c.id === todayKey());
@@ -29,7 +29,7 @@ export default function Checkin({ uid }: { uid: string }) {
           <h2 id="checkin-title" className="text-[20px] font-medium">
             How are you feeling today?
           </h2>
-          <p className="mt-1 text-[14px] text-ink-soft">One tap. Only your Circle Lead sees the trend, never departments.</p>
+          <p className="mt-1 text-[14px] text-ink-soft">One tap. Only the wellbeing lead sees the trend, never departments.</p>
         </div>
         {today && (
           <span className="chip bg-lime text-ink">

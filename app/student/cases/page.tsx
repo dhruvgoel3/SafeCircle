@@ -19,7 +19,7 @@ export default function MyCases() {
       <PageHead
         eyebrow="My cases"
         title="Everything you've shared"
-        help="Each case has one Circle Lead, a live tracker and a log of everyone who opened it."
+        help="Each case has a plan, a live tracker of every task and a log of everyone who opened it."
         action={
           <Link href="/student/new" className="btn-primary">
             <PenLine className="h-4 w-4" aria-hidden /> Tell us something new
@@ -45,7 +45,7 @@ export default function MyCases() {
       ) : list.length === 0 ? (
         <Empty
           title={view === "open" ? "No open cases" : "Nothing resolved yet"}
-          body={view === "open" ? "When you're ready, tell your story. Nobody sees it until you choose your circle." : "Resolved cases stay here, and you can still message your Circle Lead."}
+          body={view === "open" ? "When you're ready, tell your story. Nobody sees it until you confirm your plan." : "Resolved cases stay here, and you can still message the wellbeing lead."}
           action={
             view === "open" ? (
               <Link href="/student/new" className="btn-primary">

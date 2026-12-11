@@ -15,6 +15,9 @@ export default function Start() {
   const [mode, setMode] = useState<"anon" | "email">("anon");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [roll, setRoll] = useState("");
+  const [program, setProgram] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submitting = useRef(false);
@@ -30,7 +33,7 @@ export default function Start() {
     submitting.current = true;
     try {
       if (mode === "anon") await startAnonymous();
-      else await signUpStudent(email.trim(), password);
+      else await signUpStudent(email.trim(), password, { name: name.trim(), roll: roll.trim(), program: program.trim() });
       router.replace("/student/new");
     } catch (err) {
       submitting.current = false;
@@ -62,14 +65,14 @@ export default function Start() {
             onSelect={() => setMode("anon")}
             icon={<EyeOff className="h-5 w-5" aria-hidden />}
             title="Stay fully anonymous"
-            body="No email, no password. Your case stays on this device. You can add an email later so you never lose access."
+            body="No email, no roll number. Help that doesn't need your records starts straight away. Attendance, tutor and hostel tasks wait until you choose to share."
           />
           <Option
             selected={mode === "email"}
             onSelect={() => setMode("email")}
             icon={<Mail className="h-5 w-5" aria-hidden />}
-            title="Use my email, kept sealed"
-            body="Sign back in from any device. Your email is only used for signing in. No staff member can ever see it."
+            title="Sign up with my university details"
+            body="Email, name and roll number. Staff still see a random name; record teams get your roll number only if you tick a box on your plan. Sign in from any device."
           />
         </div>
 
@@ -97,15 +100,33 @@ export default function Start() {
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
+              <div>
+                <label htmlFor="name" className="label">
+                  Full name
+                </label>
+                <input id="name" required autoComplete="name" className="field" value={name} onChange={(e) => setName(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="roll" className="label">
+                  Roll number
+                </label>
+                <input id="roll" required className="field" value={roll} onChange={(e) => setRoll(e.target.value)} />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="program" className="label">
+                  Programme and year
+                </label>
+                <input id="program" required className="field" placeholder="B.Tech CSE, 3rd year" value={program} onChange={(e) => setProgram(e.target.value)} />
+              </div>
             </div>
           )}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="flex items-center gap-2 text-[13.5px] text-ink-soft">
               <Lock className="h-4 w-4" aria-hidden />
-              Nothing is shared until you choose who&rsquo;s in your circle.
+              Nothing is shared until you check and start your plan.
             </p>
             <button type="submit" className="btn-primary px-7 py-3.5" disabled={busy}>
-              {busy ? "Setting up…" : mode === "anon" ? "Start anonymously" : "Create private account"}
+              {busy ? "Setting up…" : mode === "anon" ? "Start anonymously" : "Create my account"}
             </button>
           </div>
           {error && (

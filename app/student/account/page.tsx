@@ -83,7 +83,7 @@ export default function Account() {
       <section className="mt-4 rounded-lg bg-haven-wash p-5 text-[14px] text-ink-soft">
         <h2 className="text-[17px] font-semibold text-ink">What SafeCircle promises</h2>
         <ul className="mt-2 list-disc space-y-1.5 pl-5">
-          <li>Your story is only readable by your Circle Lead and the teams you mark as story readers.</li>
+          <li>Your story is only readable by the wellbeing lead and the story-reading teams on your plan. SafeCircle AI reads it once to make your plan; it isn't used for anything else.</li>
           <li>Task-only teams never receive your story, only the task.</li>
           <li>These rules are enforced by the database itself, not just hidden on screen.</li>
           <li>You can see every time staff view your case.</li>

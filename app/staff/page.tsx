@@ -73,11 +73,11 @@ export default function Staff() {
         <div className="my-14">
           <h1 className="max-w-[12ch] text-[44px] text-white sm:text-[56px]">Staff workspace</h1>
           <p className="mt-5 max-w-[42ch] text-[16px] leading-relaxed text-white/70">
-            Circle Leads coordinate each case from start to finish. Departments receive clear action cards, never a student&rsquo;s private story.
+            SafeCircle AI turns each story into department tasks. Departments get clear tasks, never a student&rsquo;s private story. The wellbeing lead steps in where a person is needed.
           </p>
           <dl className="mt-10 space-y-5 text-[14.5px]">
             <div className="border-l-2 border-lime pl-4">
-              <dt className="font-semibold text-white">Circle Lead</dt>
+              <dt className="font-semibold text-white">Wellbeing lead</dt>
               <dd className="text-white/65">Reads the story the student allows, talks with them, sends action cards.</dd>
             </div>
             <div className="border-l-2 border-white/25 pl-4">
@@ -139,8 +139,8 @@ export default function Staff() {
                           role === r ? "border-ink bg-lime" : "border-line-strong"
                         )}
                       >
-                        <input type="radio" name="role" className="accent-ink" checked={role === r} onChange={() => setRole(r)} aria-label={r === "lead" ? "Circle Lead" : "Department"} />
-                        {r === "lead" ? "Circle Lead" : "Department"}
+                        <input type="radio" name="role" className="accent-ink" checked={role === r} onChange={() => setRole(r)} aria-label={r === "lead" ? "Wellbeing lead" : "Department"} />
+                        {r === "lead" ? "Wellbeing lead" : "Department"}
                       </label>
                     ))}
                   </div>

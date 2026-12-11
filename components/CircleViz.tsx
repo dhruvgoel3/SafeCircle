@@ -15,11 +15,11 @@ interface Props {
 }
 
 /**
- * The SafeCircle signature: the student at the centre, the Circle Lead always on the inner ring,
+ * The SafeCircle signature: the student at the centre, SafeCircle AI always on the inner ring,
  * departments on the outer ring. Inside the circle = filled ink + solid spoke. Outside = hollow + dashed.
  * A lime dot marks teams that may read the story; the rest only ever receive tasks.
  */
-export default function CircleViz({ consent, onToggle, centerLabel = "You", leadLabel = "Circle Lead", size = 360, animate = false, dark = false }: Props) {
+export default function CircleViz({ consent, onToggle, centerLabel = "You", leadLabel = "SafeCircle AI", size = 360, animate = false, dark = false }: Props) {
   const c = 200;
   const outer = 142;
   const inner = 64;
@@ -37,7 +37,7 @@ export default function CircleViz({ consent, onToggle, centerLabel = "You", lead
       width={size}
       height={size}
       role="img"
-      aria-label={`Circle: ${nodes.filter((x) => x.on).map((x) => x.m.name).join(", ") || "only the Circle Lead"}`}
+      aria-label={`Circle: ${nodes.filter((x) => x.on).map((x) => x.m.name).join(", ") || "only SafeCircle AI"}`}
       className="max-w-full"
     >
       <circle cx={c} cy={c} r={outer} fill="none" stroke={MUTE} strokeWidth="1" strokeDasharray="2 6" />
@@ -57,10 +57,10 @@ export default function CircleViz({ consent, onToggle, centerLabel = "You", lead
         />
       ))}
 
-      {/* Circle Lead, always present */}
+      {/* SafeCircle AI, always present: it plans and coordinates */}
       <circle cx={c} cy={c - inner} r="16" fill="#D1F470" stroke="#11110D" strokeWidth="1" />
       <text x={c} y={c - inner + 4} textAnchor="middle" fontSize="10" fontWeight="700" fill="#11110D">
-        CL
+        AI
       </text>
       <text x={c + 24} y={c - inner + 4} fontSize="11" fill={INK} fontWeight="600">
         {leadLabel}

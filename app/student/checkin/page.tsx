@@ -17,7 +17,7 @@ export default function CheckinPage() {
       <PageHead
         eyebrow="Daily check-in"
         title="How are you, really?"
-        help="One tap a day. If your week dips, your Circle Lead can notice and reach out before things get worse. Departments never see this."
+        help="One tap a day. If your week dips, the wellbeing lead can notice and reach out before things get worse. Departments never see this."
       />
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="animate-rise">{profile && <Checkin uid={profile.uid} />}</div>

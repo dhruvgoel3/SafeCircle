@@ -41,7 +41,7 @@ export default function DemoSwitcher() {
       ? "Anonymous student"
       : "Student"
     : profile.role === "lead"
-    ? "Circle Lead"
+    ? "Wellbeing lead"
     : circleById(profile.department ?? "")?.name ?? "Department";
 
   async function switchTo(k: DemoKey) {

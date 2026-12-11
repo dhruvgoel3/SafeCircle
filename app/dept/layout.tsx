@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { CheckCheck, ListChecks } from "lucide-react";
+import { CheckCheck, Hourglass, ListChecks } from "lucide-react";
 import RoleGuard from "@/components/RoleGuard";
 import DashShell from "@/components/DashShell";
 import { useAuth } from "@/lib/auth";
@@ -21,7 +21,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { items } = useDeptActions(profile?.department);
   const open = items.filter((a) => a.status === "open").length;
-  const done = items.length - open;
+  const waiting = items.filter((a) => a.status === "blocked").length;
+  const done = items.filter((a) => a.status === "done").length;
   return (
     <DashShell
       tone="staff"
@@ -33,6 +34,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       }}
       nav={[
         { href: "/dept", label: "To do", icon: ListChecks, badge: open, exact: true },
+        { href: "/dept/waiting", label: "Waiting to start", icon: Hourglass, badge: waiting },
         { href: "/dept/done", label: "Completed", icon: CheckCheck, badge: done },
       ]}
     >

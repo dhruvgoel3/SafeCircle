@@ -11,7 +11,7 @@ export default function Help() {
   const tags = Array.from(new Set(cases.filter((c) => c.status !== "resolved").flatMap((c) => c.tags ?? []))) as TagId[];
   return (
     <div>
-      <PageHead eyebrow="Help and self-care" title="Something useful for today" help="Short, practical steps, picked for what you're dealing with. Your Circle Lead is still working on the rest." />
+      <PageHead eyebrow="Help and self-care" title="Something useful for today" help="Short, practical steps, picked for what you're dealing with. Your teams are still working on the rest." />
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-12 animate-rise">
           {tags.length > 0 && <Resources tags={tags} limit={4} title="Picked for you" />}

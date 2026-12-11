@@ -18,7 +18,7 @@ export default function CaseRow({ c, unread = 0 }: { c: CaseDoc; unread?: number
             ) : c.leadName ? (
               <span className="chip bg-forest text-white">With {c.leadName}</span>
             ) : (
-              <span className="chip border border-line-strong bg-white">Circle Lead within 24 h</span>
+              <span className="chip border border-line-strong bg-white">{c.planStatus === "confirmed" ? "Teams working" : "Check your plan"}</span>
             )}
             {c.urgent && <span className="chip bg-alarm text-white">Urgent</span>}
             {unread > 0 && (

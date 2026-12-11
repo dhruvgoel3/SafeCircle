@@ -29,7 +29,7 @@ const app = getApps().length
   ? getApp()
   : initializeApp(firebaseConfigured ? firebaseConfig : { ...firebaseConfig, apiKey: "build-placeholder", projectId: "build-placeholder" });
 
-// In presentation mode each browser tab keeps its own sign-in, so the student, the Circle Lead and a
+// In presentation mode each browser tab keeps its own sign-in, so the student, the wellbeing lead and a
 // department can be open side by side. Real use keeps the normal shared, persistent sign-in.
 const perTab = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 function makeAuth(): Auth {

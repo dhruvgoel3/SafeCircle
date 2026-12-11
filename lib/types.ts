@@ -8,6 +8,10 @@ export interface Profile {
   alias?: string; // students: the name staff see until reveal
   name?: string; // staff display name
   department?: DeptId; // dept users
+  roll?: string; // students who signed up with their university details
+  program?: string;
+  verified?: boolean;
+  lastCaseAt?: any;
 }
 
 export type Consent = Record<DeptId, boolean>;
@@ -33,6 +37,16 @@ export interface CaseDoc {
   leadUid: string | null;
   leadName: string | null;
   firstContactAt?: any;
+  // AI planning
+  planStatus?: "analysing" | "review" | "confirmed";
+  plan?: import("./plan").Plan;
+  summary?: string;
+  risk?: import("./plan").Risk;
+  riskReason?: string;
+  removedDepts?: string[];
+  confirmedAt?: any;
+  wantsHuman?: boolean;
+  updates?: { at: any; text: string }[];
   createdAt: any;
   updatedAt: any;
 }
@@ -45,8 +59,19 @@ export interface ActionDoc {
   title: string;
   note: string;
   reviewDate: string;
-  status: "open" | "done";
+  status: "open" | "blocked" | "done" | "cancelled";
   studentLabel: string;
+  kind?: string;
+  reason?: string;
+  dependsOn?: string[];
+  unblocks?: string[];
+  waitingFor?: string[];
+  blockedReason?: "identity" | "dependency" | null;
+  dueAt?: any;
+  flagged?: boolean;
+  flagReason?: string;
+  flaggedBy?: string;
+  flaggedAt?: any;
   createdBy: string;
   createdAt: any;
   doneAt?: any;

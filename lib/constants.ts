@@ -196,7 +196,7 @@ export const RESOURCES: Resource[] = [
     steps: [
       "Check your exact percentage on the student portal so you know the real gap.",
       "Keep any medical slips or proof of what's been happening.",
-      "Ask your Circle Lead about a support hold. The attendance office only sees the task, never your story.",
+      "Add it to your case and SafeCircle AI asks for a support hold. The attendance office only sees the task, never your story.",
     ],
   },
   {
@@ -207,7 +207,7 @@ export const RESOURCES: Resource[] = [
     steps: [
       "Most universities can split fees into instalments if you ask before the due date.",
       "Check the National Scholarship Portal and your state's scholarship site for open schemes.",
-      "Your Circle Lead can connect you with the accounts office without sharing your story.",
+      "Mention fees in your case and you'll be connected with accounts without sharing your story.",
     ],
   },
 ];

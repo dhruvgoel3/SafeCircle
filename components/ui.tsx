@@ -72,7 +72,7 @@ export function CrisisPanel({ compact = false }: { compact?: boolean }) {
       <p className="text-[18px] font-semibold text-white">If you are in danger right now, please reach out immediately.</p>
       {!compact && (
         <p className="mt-1 max-w-[60ch] text-[14px] text-white/75">
-          You can keep writing here too. Your case will be marked urgent so a Circle Lead sees it first.
+          You can keep writing here too. A human wellbeing lead will be alerted straight away.
         </p>
       )}
       <ul className="mt-5 grid gap-3 sm:grid-cols-3">
