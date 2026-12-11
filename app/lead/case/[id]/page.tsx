@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, BookOpen, Check, Clock, EyeOff, Fingerprint, Flag, Lightbulb, ListChecks, Lock, MessagesSquare, Plus, ScrollText, Sparkles, X } from "lucide-react";
 import CircleViz from "@/components/CircleViz";
 import Chat from "@/components/Chat";
+import Thread from "@/components/Thread";
 import { Badge, CrisisPanel, ErrorNote, Spinner, TagChip } from "@/components/ui";
 import { MoodTrend } from "@/components/Checkin";
 import {
@@ -14,6 +15,7 @@ import {
   isOverdue,
   leadAddTask,
   logAccess,
+  postToThread,
   readStory,
   setCaseStatus,
   resolveFlag,
@@ -266,7 +268,7 @@ export default function LeadCase() {
 
 function ActionsPanel({ c, actions, by }: { c: CaseDoc; actions: ActionDoc[]; by: string }) {
   const [open, setOpen] = useState(false);
-  const rank = { open: 0, blocked: 1, done: 2, cancelled: 3 } as const;
+  const rank: Record<string, number> = { open: 0, suggested: 1, blocked: 2, done: 3, cancelled: 4 };
   const sorted = [...actions].sort(
     (a, b) => Number(!!b.flagged) - Number(!!a.flagged) || Number(isOverdue(b)) - Number(isOverdue(a)) || rank[a.status] - rank[b.status]
   );
@@ -301,6 +303,8 @@ function ActionsPanel({ c, actions, by }: { c: CaseDoc; actions: ActionDoc[]; by
                     <Badge tone="sealed">Waiting</Badge>
                   ) : a.status === "cancelled" ? (
                     <Badge tone="neutral">Cancelled</Badge>
+                  ) : a.status === "suggested" ? (
+                    <Badge tone="attention">Suggested</Badge>
                   ) : late ? (
                     <Badge tone="urgent">Overdue</Badge>
                   ) : (
@@ -324,6 +328,15 @@ function ActionsPanel({ c, actions, by }: { c: CaseDoc; actions: ActionDoc[]; by
                     `Due ${a.reviewDate} · from ${a.createdBy ?? "SafeCircle AI"}`
                   )}
                 </p>
+                {a.status === "suggested" && <p className="mt-1 text-[12.5px] text-ink-soft">Suggested by {a.suggestedBy}. Waiting for the student to approve.</p>}
+                {a.acceptedBy && a.status !== "done" && (
+                  <p className="mt-1 text-[12.5px] text-ink-soft">
+                    Accepted by {a.acceptedBy}
+                    {a.waitingOnStudent ? " · waiting for the student's reply" : ""}
+                  </p>
+                )}
+                {a.outcome && <p className="mt-2 border-l-2 border-lime pl-3 text-[13px]">{a.outcome}</p>}
+                {(a.acceptedAt || a.lastUpdate) && <TaskThread a={a} />}
                 {a.flagged && (
                   <p className="mt-2 flex items-start gap-1.5 text-[13px]">
                     <Flag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber" aria-hidden />
@@ -356,6 +369,36 @@ function ActionsPanel({ c, actions, by }: { c: CaseDoc; actions: ActionDoc[]; by
             );
           })}
         </ul>
+      )}
+    </div>
+  );
+}
+
+function TaskThread({ a }: { a: ActionDoc }) {
+  const { profile } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  return (
+    <div className="mt-2">
+      <button className="text-[12.5px] font-semibold underline-offset-4 hover:underline" onClick={() => setOpen((x) => !x)}>
+        {open ? "Hide conversation" : "Conversation on this task"}
+      </button>
+      {open && (
+        <>
+          <Thread actionId={a.id} viewer="lead" />
+          <form
+            className="mt-2 flex gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!text.trim()) return;
+              await postToThread(a, "lead", "note", profile?.name ?? "Wellbeing lead", text.trim());
+              setText("");
+            }}
+          >
+            <input className="field bg-white py-2 text-[13.5px]" placeholder="Note to the team and student…" value={text} onChange={(e) => setText(e.target.value)} aria-label="Note on this task" />
+            <button className="btn-quiet shrink-0 px-3 py-2 text-[13px]">Post</button>
+          </form>
+        </>
       )}
     </div>
   );

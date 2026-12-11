@@ -152,7 +152,10 @@ service cloud.firestore {
           isDept()
           && resource.data.department == me().department
           && resource.data.status in ['open', 'done']
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'doneBy', 'flagged', 'flagReason', 'flaggedBy', 'flaggedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'doneAt', 'doneBy', 'flagged', 'flagReason', 'flaggedBy', 'flaggedAt',
+            'acceptedAt', 'acceptedBy', 'outcome', 'waitingOnStudent', 'lastUpdate', 'lastUpdateAt'
+          ])
           && request.resource.data.status in ['open', 'done']
         )
         // Automatic unblocking: when a department finishes, it may open tasks that were waiting
@@ -164,13 +167,55 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'blockedReason'])
           && canOpen(request.resource.data)
         )
-        // The student: relabel tasks after sharing identity, keep blocked tasks blocked, link new dependants.
+        // The student: relabel tasks after sharing identity, answer a department (clears "waiting on you"),
+        // keep blocked tasks blocked, link new dependants.
         || (
           resource.data.studentUid == uid()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['studentLabel', 'unblocks', 'blockedReason', 'status'])
+          && resource.data.status != 'suggested'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'studentLabel', 'unblocks', 'blockedReason', 'status', 'waitingOnStudent', 'lastUpdate', 'lastUpdateAt'
+          ])
+          && (!('waitingOnStudent' in request.resource.data.diff(resource.data).affectedKeys())
+              || request.resource.data.waitingOnStudent == false)
           && (request.resource.data.status == resource.data.status
               || (resource.data.status == 'blocked' && request.resource.data.status == 'open' && canOpen(request.resource.data)))
+        )
+        // The student decides on a team a department suggested: approve (only for a team now on
+        // their plan, and only open if the usual rules allow it) or decline.
+        || (
+          resource.data.studentUid == uid()
+          && resource.data.status == 'suggested'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'blockedReason', 'dependsOn', 'waitingFor', 'reviewDate', 'dueAt', 'createdAt'
+          ])
+          && (
+            request.resource.data.status == 'cancelled'
+            || (
+              caseData(resource.data.caseId).consent[resource.data.department] == true
+              && request.resource.data.get('dependsOn', []).size() <= 3
+              && (request.resource.data.status == 'blocked' || (request.resource.data.status == 'open' && canOpen(request.resource.data)))
+            )
+          )
         );
+
+      // A department may suggest a task for ANOTHER team on a case it is already working on.
+      // It stays "suggested" (invisible to that team) until the student approves it.
+      allow create: if isDept()
+        && request.resource.data.status == 'suggested'
+        && request.resource.data.department != me().department
+        && actionDoc(request.resource.data.suggestedFrom).department == me().department
+        && actionDoc(request.resource.data.suggestedFrom).caseId == request.resource.data.caseId
+        && actionDoc(request.resource.data.suggestedFrom).studentUid == request.resource.data.studentUid;
+
+      // One thread per task: that department, the student and the wellbeing lead. Nobody else.
+      match /thread/{itemId} {
+        allow read: if isLead()
+          || (signedIn() && actionDoc(actionId).studentUid == uid())
+          || (isDept() && actionDoc(actionId).department == me().department);
+        allow create: if (isDept() && actionDoc(actionId).department == me().department && request.resource.data.from == 'dept')
+          || (signedIn() && actionDoc(actionId).studentUid == uid() && request.resource.data.from == 'student')
+          || (isLead() && request.resource.data.from == 'lead');
+      }
     }
 
     // ---------- Server-only configuration ----------

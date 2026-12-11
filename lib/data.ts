@@ -28,7 +28,7 @@ import { writeBatch, arrayUnion, Timestamp } from "firebase/firestore";
 import { CATALOG, catalogByKind, DEPENDENCY_RULES, IDENTITY_GATED, Plan, TaskKind } from "./plan";
 import { circleById } from "./constants";
 import { makeAlias, makeCode } from "./helpers";
-import type { ActionDoc, CaseDoc, CheckinDoc, Consent, Identity, LogDoc, MessageDoc, Profile } from "./types";
+import type { ActionDoc, CaseDoc, CheckinDoc, Consent, Identity, LogDoc, MessageDoc, Profile, ThreadItem } from "./types";
 import type { DeptId, TagId } from "./constants";
 
 /* ---------- Accounts ---------- */
@@ -518,9 +518,17 @@ export async function unlockIdentityTasks(c: CaseDoc, identity: Identity, action
   }
 }
 
-/** Department completes a task; anything waiting only on it unblocks automatically. */
-export async function completeTask(a: ActionDoc, by: string) {
-  await updateDoc(doc(db, "actions", a.id), { status: "done", doneAt: serverTimestamp(), doneBy: by, flagged: false });
+/** Department completes a task with a note for the student; anything waiting only on it unblocks automatically. */
+export async function completeTask(a: ActionDoc, by: string, outcome = "") {
+  await updateDoc(doc(db, "actions", a.id), {
+    status: "done",
+    doneAt: serverTimestamp(),
+    doneBy: by,
+    flagged: false,
+    waitingOnStudent: false,
+    ...(outcome ? { outcome } : {}),
+    ...(a.acceptedAt ? {} : { acceptedAt: serverTimestamp(), acceptedBy: by }),
+  });
   for (const id of a.unblocks ?? []) {
     // The rules only allow this when every dependency of `id` is done; otherwise it stays blocked.
     await updateDoc(doc(db, "actions", id), { status: "open", blockedReason: null }).catch(() => {});
@@ -582,4 +590,94 @@ export function humanReasons(c: CaseDoc, actions: ActionDoc[]) {
   if (mine.some(isOverdue)) r.push("Task overdue");
   if (c.planStatus === "review" && Date.now() - (toDateSafe(c.updatedAt)?.getTime() ?? Date.now()) > 24 * 3600e3) r.push("Plan not confirmed");
   return r;
+}
+
+/* =====================================================================
+   Department workflow: accept, updates, questions, suggestions
+   ===================================================================== */
+
+export const useThread = (actionId?: string) =>
+  useLive<ThreadItem>(() => (actionId ? query(collection(db, "actions", actionId, "thread"), orderBy("at", "asc")) : null), [actionId]);
+
+/** "I've got this": the student sees who picked up their task. */
+export async function acceptTask(a: ActionDoc, by: string) {
+  await updateDoc(doc(db, "actions", a.id), { acceptedAt: serverTimestamp(), acceptedBy: by });
+}
+
+/**
+ * One thread per task, shared by that department, the student and the wellbeing lead.
+ * A question sets "waiting on student"; the student's answer clears it.
+ */
+export async function postToThread(a: ActionDoc, from: ThreadItem["from"], kind: ThreadItem["kind"], name: string, text: string) {
+  await addDoc(collection(db, "actions", a.id, "thread"), { from, kind, name, text, at: serverTimestamp() });
+  const patch: Record<string, any> = { lastUpdate: text.slice(0, 160), lastUpdateAt: serverTimestamp() };
+  if (kind === "question") patch.waitingOnStudent = true;
+  if (kind === "answer") patch.waitingOnStudent = false;
+  if (from === "dept" && !a.acceptedAt) {
+    patch.acceptedAt = serverTimestamp();
+    patch.acceptedBy = name;
+  }
+  await updateDoc(doc(db, "actions", a.id), patch);
+}
+
+/**
+ * A department suggests a task for another team. It reaches that team only after the student
+ * approves it, because the student decides who is involved.
+ */
+export async function suggestTask(from: ActionDoc, kind: TaskKind, reason: string, byName: string, byTeam: string) {
+  const cat = CATALOG.find((x) => x.kind === kind)!;
+  await addDoc(collection(db, "actions"), {
+    caseId: from.caseId,
+    studentUid: from.studentUid,
+    department: cat.dept,
+    kind,
+    title: cat.title,
+    note: "",
+    reason,
+    reviewDate: "",
+    status: "suggested",
+    blockedReason: null,
+    dependsOn: [],
+    waitingFor: [],
+    unblocks: [],
+    studentLabel: from.studentLabel,
+    createdBy: byTeam,
+    suggestedBy: `${byName}, ${byTeam}`,
+    suggestedFrom: from.id,
+    flagged: false,
+    createdAt: serverTimestamp(),
+  });
+}
+
+/** Student approves a suggested task: the team joins the case and the task starts (or waits, by the usual rules). */
+export async function approveSuggestion(c: CaseDoc, s: ActionDoc, all: ActionDoc[]) {
+  if (!c.consent[s.department]) {
+    await updateDoc(doc(db, "cases", c.id), { consent: { ...c.consent, [s.department]: true }, updatedAt: serverTimestamp() });
+  }
+  const cat = catalogByKind(s.kind ?? "")!;
+  const rule = DEPENDENCY_RULES.find((r) => r.kind === s.kind);
+  const deps = rule
+    ? all.filter(
+        (x) =>
+          rule.waitsFor.includes(x.kind as TaskKind) &&
+          (x.status === "open" || x.status === "blocked") &&
+          (c.revealed || !IDENTITY_GATED.includes(x.department))
+      )
+    : [];
+  const gated = IDENTITY_GATED.includes(s.department) && !c.revealed;
+  const due = new Date(Date.now() + cat.slaHours * 3600e3);
+  await updateDoc(doc(db, "actions", s.id), {
+    status: gated || deps.length ? "blocked" : "open",
+    blockedReason: gated ? "identity" : deps.length ? "dependency" : null,
+    dependsOn: deps.map((d) => d.id),
+    waitingFor: deps.map((d) => `${circleById(d.department)?.name}: ${d.title}`),
+    reviewDate: due.toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+    dueAt: Timestamp.fromDate(due),
+    createdAt: serverTimestamp(),
+  });
+  for (const d of deps) await updateDoc(doc(db, "actions", d.id), { unblocks: arrayUnion(s.id) }).catch(() => {});
+}
+
+export async function declineSuggestion(s: ActionDoc) {
+  await updateDoc(doc(db, "actions", s.id), { status: "cancelled" });
 }

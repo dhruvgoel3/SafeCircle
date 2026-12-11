@@ -45,6 +45,13 @@ interface Act {
   dueInH: number; // hours from now (negative = overdue)
   waitsFor?: string[]; // keys of tasks in the same case
   flag?: string; // department flags it for a human
+  // Department workflow, so every dashboard looks lived-in
+  acceptH?: number;
+  outcome?: string;
+  updates?: { h: number; text: string }[];
+  ask?: { h: number; text: string };
+  answer?: { h: number; text: string };
+  suggest?: { kind: TaskKind; reason: string; h: number };
 }
 interface SeedCase {
   key: string;
@@ -85,8 +92,8 @@ export const SEED: SeedCase[] = [
     identity: { name: "Ananya Sharma", roll: "2310", program: "B.Tech CSE, 2nd year", h: 95.9 },
     messages: [],
     actions: [
-      { key: "a", dept: "academics", kind: "extension", reason: "You've fallen behind on lab records. Your tutor can give you breathing room.", note: "Confirm the new date with the student.", h: 95.8, doneH: 70, dueInH: -40 },
-      { key: "b", dept: "counselling", kind: "first_session", reason: "Two weeks without sleep and constant worry is a lot to carry alone.", note: "Prefers evenings after 5 pm.", h: 95.8, dueInH: 20, flag: "Two booking emails unanswered. Could someone check in with the student?" },
+      { key: "a", dept: "academics", kind: "extension", reason: "You've fallen behind on lab records. Your tutor can give you breathing room.", note: "Confirm the new date with the student.", h: 95.8, doneH: 70, dueInH: -40, acceptH: 90, outcome: "Your new deadline for all pending lab records is 18 Dec. No marks will be deducted.", updates: [{ h: 85, text: "Spoke to the lab in-charge. You can submit all records together." }] },
+      { key: "b", dept: "counselling", kind: "first_session", reason: "Two weeks without sleep and constant worry is a lot to carry alone.", note: "Prefers evenings after 5 pm.", h: 95.8, dueInH: 20, flag: "Two booking emails unanswered. Could someone check in with the student?", acceptH: 90, ask: { h: 60, text: "Could you pick a slot for your first session: Tuesday 5:30 pm or Thursday 6 pm?" } },
     ],
     moods: [1, 2, 2, 3, 3, 4],
   },
@@ -106,8 +113,8 @@ export const SEED: SeedCase[] = [
     identity: { name: "Arjun Patel", roll: "2405", program: "B.Tech ME, 1st year", h: 21.95 },
     messages: [],
     actions: [
-      { key: "c", dept: "counselling", kind: "first_session", reason: "Being humiliated every evening wears you down. A counsellor can help.", h: 21.9, dueInH: 50 },
-      { key: "r", dept: "hostel", kind: "room_change", reason: "You don't feel safe in your block. The warden can move you.", note: "Discreetly; student prefers a different block.", h: 21.9, dueInH: 2 },
+      { key: "c", dept: "counselling", kind: "first_session", reason: "Being humiliated every evening wears you down. A counsellor can help.", h: 21.9, dueInH: 50, acceptH: 20, updates: [{ h: 19.5, text: "I've read what you shared, so you won't need to repeat it." }], ask: { h: 19, text: "Is Tuesday 5:30 pm okay for your first session?" }, answer: { h: 16, text: "Yes, Tuesday works. Thank you." }, suggest: { kind: "extension", h: 15, reason: "You've been losing evening study time because of what's happening. A short extension from your tutor would take the pressure off while things settle." } },
+      { key: "r", dept: "hostel", kind: "room_change", reason: "You don't feel safe in your block. The warden can move you.", note: "Discreetly; student prefers a different block.", h: 21.9, dueInH: 2, acceptH: 21, updates: [{ h: 6, text: "Two rooms are free in Block D. Moving you discreetly tomorrow morning." }] },
       { key: "i", dept: "anti_ragging", kind: "confidential_inquiry", reason: "The committee can stop this and never reveals who reported.", note: "Mess, dinner time. Reporter stays anonymous.", h: 21.9, dueInH: 26, waitsFor: ["r"] },
     ],
     moods: [1, 1, 2, 2],
@@ -153,9 +160,9 @@ export const SEED: SeedCase[] = [
       { from: "student", h: 30, text: "Slept properly for the first time in days. Thank you." },
     ],
     actions: [
-      { key: "r", dept: "hostel", kind: "room_change", reason: "You don't feel safe in your room. Moving you comes first.", note: "Same night. Student must not return keys in person.", h: 49.8, doneH: 46, dueInH: -38 },
-      { key: "p", dept: "counselling", kind: "priority_session", reason: "A threat like this is frightening. You'll be seen as a priority.", h: 49.8, doneH: 26, dueInH: -26 },
-      { key: "x", dept: "anti_ragging", kind: "increase_checks", reason: "Extra checks in your old block so this doesn't happen to anyone else.", h: 49.8, dueInH: 6 },
+      { key: "r", dept: "hostel", kind: "room_change", reason: "You don't feel safe in your room. Moving you comes first.", note: "Same night. Student must not return keys in person.", h: 49.8, doneH: 46, dueInH: -38, acceptH: 49.7, outcome: "You've been moved to room B-214 from tonight. The warden will collect your old keys, not you." },
+      { key: "p", dept: "counselling", kind: "priority_session", reason: "A threat like this is frightening. You'll be seen as a priority.", h: 49.8, doneH: 26, dueInH: -26, acceptH: 48, outcome: "Session done on 10 Dec. Your next session is booked for 17 Dec, 4 pm." },
+      { key: "x", dept: "anti_ragging", kind: "increase_checks", reason: "Extra checks in your old block so this doesn't happen to anyone else.", h: 49.8, dueInH: 6, acceptH: 40, updates: [{ h: 30, text: "Night rounds in Block C doubled from tonight." }] },
     ],
     moods: [1, 2, 3, 4],
   },
@@ -176,10 +183,10 @@ export const SEED: SeedCase[] = [
     resolvedH: 30,
     messages: [],
     actions: [
-      { key: "h", dept: "attendance", kind: "hold_penalty", reason: "Your attendance dropped because of work you can't stop right now.", h: 149.8, doneH: 140, dueInH: -126 },
-      { key: "c", dept: "counselling", kind: "first_session", reason: "A month like this is exhausting. Talking helps.", h: 149.8, doneH: 100, dueInH: -78 },
-      { key: "f", dept: "counselling", kind: "fee_instalments", reason: "You mentioned fees. Accounts can split them.", h: 149.8, doneH: 120, dueInH: -78 },
-      { key: "d", dept: "attendance", kind: "condone_absences", reason: "Your absences can be officially excused on the counsellor's note.", h: 149.8, doneH: 60, dueInH: -78, waitsFor: ["c"] },
+      { key: "h", dept: "attendance", kind: "hold_penalty", reason: "Your attendance dropped because of work you can't stop right now.", h: 149.8, doneH: 140, dueInH: -126, acceptH: 148, outcome: "Your attendance penalty is on hold until your support case is closed." },
+      { key: "c", dept: "counselling", kind: "first_session", reason: "A month like this is exhausting. Talking helps.", h: 149.8, doneH: 100, dueInH: -78, acceptH: 148, outcome: "First session done. Fortnightly sessions are set up until the end of term." },
+      { key: "f", dept: "counselling", kind: "fee_instalments", reason: "You mentioned fees. Accounts can split them.", h: 149.8, doneH: 120, dueInH: -78, acceptH: 147, outcome: "Accounts agreed to split your fees into 3 instalments. The first is due on 5 Jan." },
+      { key: "d", dept: "attendance", kind: "condone_absences", reason: "Your absences can be officially excused on the counsellor's note.", h: 149.8, doneH: 60, dueInH: -78, waitsFor: ["c"], acceptH: 70, outcome: "Your absences from 2 to 30 Nov are condoned on the counsellor's note. Your attendance is now 78%." },
     ],
     moods: [2, 2, 3, 3, 4, 4, 4],
   },
@@ -403,6 +410,66 @@ export async function seedDemoData(log: (s: string) => void) {
       }
     }
   }
+  // 4. The department workflow: accepting, updates, questions, outcomes and a suggestion.
+  //    Idempotent: a task whose thread already has messages is skipped.
+  const withExtras = actionIds.filter((x) => x.a.acceptH !== undefined || x.a.outcome);
+  const answers: typeof actionIds = [];
+  const byDept2 = new Map<DeptId, typeof actionIds>();
+  withExtras.forEach((x) => byDept2.set(x.a.dept, [...(byDept2.get(x.a.dept) ?? []), x]));
+  for (const [dept, list] of byDept2) {
+    log(`Department ${dept}: updates and replies`);
+    await enterAs(dept);
+    const name = auth.currentUser!.displayName ?? dept;
+    for (const { id, a, c } of list) {
+      const cur = (await getDoc(doc(db, "actions", id))).data();
+      if (!cur) continue;
+      const patch: Record<string, any> = {};
+      if (a.acceptH !== undefined && !cur.acceptedAt) Object.assign(patch, { acceptedAt: ago(a.acceptH), acceptedBy: name });
+      if (a.outcome && cur.status === "done" && !cur.outcome) patch.outcome = a.outcome;
+      const thread = await getDocs(collection(db, "actions", id, "thread"));
+      if (thread.empty) {
+        for (const u of a.updates ?? []) await addDoc(collection(db, "actions", id, "thread"), { from: "dept", kind: "update", name, text: u.text, at: ago(u.h) });
+        if (a.ask) {
+          await addDoc(collection(db, "actions", id, "thread"), { from: "dept", kind: "question", name, text: a.ask.text, at: ago(a.ask.h) });
+          patch.waitingOnStudent = true;
+          if (a.answer) answers.push({ id, a, c });
+        }
+        const last = [...(a.updates ?? []), ...(a.ask ? [a.ask] : [])].sort((p, q) => p.h - q.h)[0];
+        if (last) Object.assign(patch, { lastUpdate: last.text, lastUpdateAt: ago(last.h) });
+        if (a.suggest) {
+          const cat = catalogByKind(a.suggest.kind)!;
+          await addDoc(collection(db, "actions"), {
+            caseId: c.caseId,
+            studentUid: c.studentUid,
+            department: cat.dept,
+            kind: a.suggest.kind,
+            title: cat.title,
+            note: "",
+            reason: a.suggest.reason,
+            reviewDate: "",
+            status: "suggested",
+            blockedReason: null,
+            dependsOn: [],
+            waitingFor: [],
+            unblocks: [],
+            studentLabel: c.s.identity ? `${c.s.identity.name} · Roll ${c.s.identity.roll}` : `Case ${c.s.code} (identity sealed)`,
+            createdBy: circleById(dept)?.name ?? dept,
+            suggestedBy: `${name}, ${circleById(dept)?.name}`,
+            suggestedFrom: id,
+            flagged: false,
+            createdAt: ago(a.suggest.h),
+          });
+        }
+      }
+      if (Object.keys(patch).length) await updateDoc(doc(db, "actions", id), patch);
+    }
+  }
+  for (const { id, a, c } of answers) {
+    await asSeedStudent(c.s.key);
+    await addDoc(collection(db, "actions", id, "thread"), { from: "student", kind: "answer", name: c.s.alias, text: a.answer!.text, at: ago(a.answer!.h) });
+    await updateDoc(doc(db, "actions", id), { waitingOnStudent: false, lastUpdate: a.answer!.text, lastUpdateAt: ago(a.answer!.h) });
+  }
+
   await signOut(auth);
   log("Done. A realistic week of cases is ready.");
 }

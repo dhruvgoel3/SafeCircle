@@ -59,7 +59,7 @@ export interface ActionDoc {
   title: string;
   note: string;
   reviewDate: string;
-  status: "open" | "blocked" | "done" | "cancelled";
+  status: "open" | "blocked" | "done" | "cancelled" | "suggested";
   studentLabel: string;
   kind?: string;
   reason?: string;
@@ -72,6 +72,15 @@ export interface ActionDoc {
   flagReason?: string;
   flaggedBy?: string;
   flaggedAt?: any;
+  // Department workflow
+  acceptedAt?: any;
+  acceptedBy?: string;
+  outcome?: string; // written by the department when done; shown to the student
+  waitingOnStudent?: boolean; // the department asked the student something
+  lastUpdate?: string;
+  lastUpdateAt?: any;
+  suggestedBy?: string; // a department proposed this task for another team
+  suggestedFrom?: string;
   createdBy: string;
   createdAt: any;
   doneAt?: any;
@@ -101,5 +110,14 @@ export interface CheckinDoc {
   id: string; // YYYY-MM-DD
   mood: 1 | 2 | 3 | 4 | 5;
   note?: string;
+  at: any;
+}
+
+export interface ThreadItem {
+  id: string;
+  from: "dept" | "student" | "lead";
+  kind: "update" | "question" | "answer" | "note";
+  name: string;
+  text: string;
   at: any;
 }

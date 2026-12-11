@@ -223,3 +223,18 @@ export function removalWarning(plan: Plan, dept: string): string | null {
   if (dept === "hostel" && plan.risk === "high") return "You said you don't feel safe where you live. Without the warden, you can't be moved quickly.";
   return null;
 }
+
+/** Starting text for the note a department leaves the student when it finishes a task. */
+export const OUTCOME_TEMPLATES: Record<TaskKind, string> = {
+  first_session: "Your first session is booked for [day], [time] at the counselling centre, room [room]. Just come as you are.",
+  priority_session: "You're booked for a priority session on [day] at [time]. If anything changes before then, reply here.",
+  confidential_inquiry: "The inquiry has started. Your name has not been shared with anyone, including the people involved.",
+  increase_checks: "Extra checks are now in place at the place and time you described, starting tonight.",
+  hold_penalty: "Your attendance penalty is on hold until your support case is closed. Nothing will show on your record.",
+  condone_absences: "Your absences from [date] to [date] are condoned on the counsellor's note. Your attendance is now [x]%.",
+  extension: "Your new deadline for pending work is [date]. No marks will be deducted.",
+  retest: "Your re-test is on [date] at [time], [room]. Same syllabus as the original.",
+  room_change: "You've been moved to room [room] from today. Your old keys will be collected by the warden, not you.",
+  quieter_room: "You're moving to a quieter floor: room [room], from [date].",
+  fee_instalments: "Accounts agreed to split your fees into [n] instalments. The first is due on [date].",
+};

@@ -105,7 +105,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     title: "Counselling centre",
     summary: "A story-reader department. Can read the story, but only if the student allowed it.",
     sees: ["Tasks sent to counselling", "The story, only when counselling is on the student's plan"],
-    does: ["Books sessions", "Reads the shared story so the student needn't repeat it"],
+    does: ["Accepts and books sessions", "Asks the student for a slot", "Suggests help from another team"],
     never: "Every story view is logged and shown to the student.",
     home: "/dept",
   },

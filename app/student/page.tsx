@@ -50,11 +50,20 @@ export default function StudentOverview() {
 
   // The single most useful thing to do right now.
   const unreadCase = inbox.find((e) => e.unread > 0);
+  const asked = actions.find((a) => (a.waitingOnStudent && a.status !== "done") || a.status === "suggested");
   const toReview = open.find((c) => c.planStatus === "review" || c.planStatus === "analysing");
   const needsReveal = open.find((c) => !c.revealed && actions.some((a) => a.caseId === c.id && a.status === "blocked" && a.blockedReason === "identity"));
   const working = open.find((c) => actions.some((a) => a.caseId === c.id && a.status === "open"));
   const next: Next = !cases.length
     ? { title: "Tell your story, once", body: "Write it the way it comes. SafeCircle AI suggests a plan, and nobody sees anything until you confirm it.", href: "/student/new", cta: "Start writing", icon: PenLine }
+    : asked
+    ? {
+        title: asked.status === "suggested" ? "A team suggested more help" : `${circleById(asked.department)?.name} asked you something`,
+        body: asked.status === "suggested" ? `${asked.suggestedBy} suggests: ${asked.title}. You decide.` : `“${(asked.lastUpdate ?? "").slice(0, 120)}”`,
+        href: `/student/case/${asked.caseId}`,
+        cta: asked.status === "suggested" ? "Review" : "Reply",
+        icon: MessageCircle,
+      }
     : toReview
     ? { title: "Your plan is ready to check", body: "See which teams SafeCircle AI picked and why. Remove any you don't want, then start it.", href: `/student/case/${toReview.id}`, cta: "Check my plan", icon: PenLine }
     : unreadCase
@@ -92,10 +101,11 @@ export default function StudentOverview() {
     feed.push({ at: toDate(c.createdAt)?.getTime() ?? 0, text: `You started the plan for ${c.code}`, href: `/student/case/${c.id}`, tone: "line" });
     if (c.leadName) feed.push({ at: toDate(c.firstContactAt ?? c.updatedAt)?.getTime() ?? 0, text: `${c.leadName}, wellbeing lead, joined ${c.code}`, href: `/student/case/${c.id}`, tone: "ink" });
   });
-  actions.forEach((a) => {
+  actions.filter((a) => a.status !== "suggested" && a.status !== "cancelled").forEach((a) => {
     const dept = circleById(a.department)?.name;
     feed.push({ at: toDate(a.createdAt)?.getTime() ?? 0, text: `Task sent to ${dept}: ${a.title}`, href: `/student/case/${a.caseId}`, tone: "line" });
-    if (a.status === "done") feed.push({ at: toDate(a.doneAt)?.getTime() ?? 0, text: `${dept} completed: ${a.title}`, href: `/student/case/${a.caseId}`, tone: "lime" });
+    if (a.acceptedAt) feed.push({ at: toDate(a.acceptedAt)?.getTime() ?? 0, text: `${a.acceptedBy ?? dept} picked up: ${a.title}`, href: `/student/case/${a.caseId}`, tone: "ink" });
+    if (a.status === "done") feed.push({ at: toDate(a.doneAt)?.getTime() ?? 0, text: `${dept} completed: ${a.title}${a.outcome ? `. “${a.outcome.slice(0, 80)}”` : ""}`, href: `/student/case/${a.caseId}`, tone: "lime" });
   });
   inbox.forEach((e) => {
     if (e.last && e.last.from === "lead")

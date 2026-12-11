@@ -16,6 +16,7 @@ const INNOVATIONS = [
   ["Human in the loop", "No coordinator bottleneck. The wellbeing lead only sees cases that need a person: high risk, a department flag, an overdue task, or the student asking."],
   ["Add what I missed", "New details go into the same case. The AI updates only the part of the plan that changes. One new case a day keeps queues fair; additions and emergency help are never limited."],
   ["Anonymous or verified", "Start with nothing, or with email and roll number. Record teams (attendance, tutor, hostel) wait for the roll number; everything else starts anyway."],
+  ["Departments that talk", "Each task is a workspace: accept it, post progress, ask the student a question, suggest another team, close it with a note the student reads. No email chains, no repeating."],
   ["Tasks, not secrets", "Attendance, tutor and hostel get a task, never the story. Every view is logged in the student's “Who viewed”. All of it is enforced by database rules, not just hidden on screen."],
 ];
 
@@ -92,6 +93,16 @@ const STEPS: { who: DemoKey; title: string; happens: string; innovation: string;
     solves: "Trust: nothing happens behind his back.",
     go: "/student",
   },
+];
+
+const DEPT_JOURNEY: [string, string, string][] = [
+  ["Task arrives", "The moment the student confirms their plan, the task lands in the team's New list with the student's alias (or name and roll number, if shared), a deadline and a practical note. Never the story, unless it's a story-reading team.", "Counselling sees “Book a first counselling session · due 14 Dec”"],
+  ["Accept it", "One press. The student's tracker changes from “Sent, waiting to be picked up” to “Dr. Meera Iyer is on it”. The silence that makes students give up is gone.", "Accept task"],
+  ["Work it, in the open", "Post short progress updates. The student and the wellbeing lead see them; no other team does.", "“Two rooms are free in Block D. Moving you tomorrow morning.”"],
+  ["Ask the student, not the corridor", "Need a slot, a document or a preference? Ask on the task. The student answers on their case page, even fully anonymously. “Waiting for the student” shows on the task.", "“Tuesday 5:30 pm or Thursday 6 pm?”"],
+  ["Bring in another team", "Spotted something outside your remit? Suggest a task for another team. The student approves it first, then it starts, with the usual dependency rules.", "Counselling → Tutor: “Give a 1-week extension”"],
+  ["Close the loop", "Mark done with a note the student actually reads, from a ready-made template. Anything that was waiting on this task starts automatically.", "“You've been moved to room B-214 from tonight.”"],
+  ["Stuck? A human steps in", "Flag the task, or miss the deadline, and it goes to the wellbeing lead's “Needs a human” queue with your note.", "“No free rooms this week, need the dean.”"],
 ];
 
 const MATRIX: [string, string, string, string, string][] = [
@@ -231,6 +242,39 @@ export default function Journey() {
                 </Reveal>
               );
             })}
+          </ol>
+        </div>
+      </section>
+
+      {/* department journey */}
+      <section className="px-5 pb-24 sm:px-8" aria-labelledby="dept-journey">
+        <div className="mx-auto max-w-page">
+          <p className="eyebrow">Inside a department</p>
+          <h2 id="dept-journey" className="display mt-3 max-w-[24ch] text-[36px] sm:text-[48px]">
+            How a team works a task, start to finish.
+          </h2>
+          <p className="mt-4 max-w-[62ch] text-[16px] text-ink-soft">
+            Every task is a small shared workspace between one department, the student and the wellbeing lead. Teams coordinate through the case, not through email
+            chains, and every step is visible to the student.
+          </p>
+          <ol className="stagger mt-10 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
+            {DEPT_JOURNEY.map(([t, d, ex], i) => (
+              <li key={t} className={cx("flex flex-col p-7", i === 1 ? "bg-lime" : "bg-paper")}>
+                <span className="text-[13px] font-semibold text-ink-faint">{i + 1}</span>
+                <h3 className="mt-5 text-[20px] font-medium">{t}</h3>
+                <p className={cx("mt-2 flex-1 text-[14px] leading-relaxed", i === 1 ? "text-ink" : "text-ink-soft")}>{d}</p>
+                <p className="mt-4 border-l-2 border-ink pl-3 text-[13px] font-medium">{ex}</p>
+              </li>
+            ))}
+            <li className="flex flex-col justify-between bg-forest p-7 text-white">
+              <p className="text-[15px] text-white/80">Try it: open the counselling centre, accept a task, ask the student a question, then answer it as the student.</p>
+              {DEMO_MODE && (
+                <button className="btn-primary mt-6" onClick={() => go("counselling", "/dept", "dept-try")} disabled={!!busy}>
+                  {busy === "dept-try" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                  Open the counselling centre
+                </button>
+              )}
+            </li>
           </ol>
         </div>
       </section>

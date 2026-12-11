@@ -7,6 +7,7 @@ import { ArrowLeft, Eye, Fingerprint, MessagesSquare, PenLine, Sparkles, UserRou
 import PlanReview, { Analysing, useEnsurePlan } from "@/components/PlanReview";
 import Chat from "@/components/Chat";
 import Tracker from "@/components/Tracker";
+import StudentTaskInbox from "@/components/StudentTaskInbox";
 import Resources from "@/components/Resources";
 import { Badge, ErrorNote, Spinner, TagChip } from "@/components/ui";
 import {
@@ -65,7 +66,8 @@ export default function StudentCase() {
   }
   if (c.planStatus === "review") return <div className="mx-auto max-w-4xl"><PlanReview c={c} profile={profile} /></div>;
 
-  const live = actions.filter((a) => a.status !== "cancelled");
+  const live = actions.filter((a) => a.status !== "cancelled" && a.status !== "suggested");
+  const asks = actions.filter((a) => (a.waitingOnStudent && a.status !== "done") || a.status === "suggested").length;
   const done = live.filter((a) => a.status === "done").length;
   const inProgress = live.filter((a) => a.status === "open").length;
   const waitingOnYou = live.filter((a) => a.status === "blocked" && a.blockedReason === "identity").length;
@@ -102,7 +104,12 @@ export default function StudentCase() {
           </div>
           <MiniStat label="In progress now" value={inProgress} hint={teams ? `${teams} team${teams > 1 ? "s" : ""} in parallel` : undefined} />
           <MiniStat label="Done" value={`${done}/${live.length}`} />
-          <MiniStat label="Waiting on you" value={waitingOnYou} hint={waitingOnYou ? "Share your roll number" : "Nothing"} strong={waitingOnYou > 0} />
+          <MiniStat
+            label="Waiting on you"
+            value={waitingOnYou + asks}
+            hint={asks ? "Your teams asked you something" : waitingOnYou ? "Share your roll number" : "Nothing"}
+            strong={waitingOnYou + asks > 0}
+          />
         </div>
         {waitingOnYou > 0 && (
           <button onClick={() => setTab("identity")} className="mt-4 inline-flex items-center gap-2 bg-lime px-4 py-2.5 text-[14px] font-semibold">
@@ -110,6 +117,8 @@ export default function StudentCase() {
           </button>
         )}
       </header>
+
+      <StudentTaskInbox c={c} actions={actions} />
 
       <div className="mt-10 grid items-start gap-10 animate-rise lg:grid-cols-[380px_minmax(0,1fr)]">
         <div className="space-y-10 lg:sticky lg:top-12">
