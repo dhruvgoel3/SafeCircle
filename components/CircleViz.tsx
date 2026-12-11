@@ -11,19 +11,21 @@ interface Props {
   leadLabel?: string;
   size?: number;
   animate?: boolean;
+  dark?: boolean;
 }
 
 /**
- * The signature SafeCircle visual: the student sits at the centre, the Circle Lead on the
- * inner ring (always present), departments on the outer ring. Members inside the circle are
- * filled and joined by a solid line; members outside are hollow with a dashed line.
- * Story-access members carry a small dot so you can tell "reads story" from "gets actions only".
+ * The SafeCircle signature: the student at the centre, the Circle Lead always on the inner ring,
+ * departments on the outer ring. Inside the circle = filled ink + solid spoke. Outside = hollow + dashed.
+ * A lime dot marks teams that may read the story; the rest only ever receive tasks.
  */
-export default function CircleViz({ consent, onToggle, centerLabel = "You", leadLabel = "Circle Lead", size = 360, animate = false }: Props) {
+export default function CircleViz({ consent, onToggle, centerLabel = "You", leadLabel = "Circle Lead", size = 360, animate = false, dark = false }: Props) {
   const c = 200;
   const outer = 142;
   const inner = 64;
   const n = CIRCLE.length;
+  const INK = dark ? "#FFFFFF" : "#11110D";
+  const MUTE = dark ? "rgba(255,255,255,0.35)" : "rgba(17,17,13,0.28)";
   const nodes = CIRCLE.map((m, i) => {
     const a = (-90 + (360 / n) * i) * (Math.PI / 180);
     return { m, x: c + outer * Math.cos(a), y: c + outer * Math.sin(a), on: !!consent[m.id] };
@@ -35,14 +37,12 @@ export default function CircleViz({ consent, onToggle, centerLabel = "You", lead
       width={size}
       height={size}
       role="img"
-      aria-label={`Your circle: ${nodes.filter((x) => x.on).map((x) => x.m.name).join(", ") || "only your Circle Lead"}`}
+      aria-label={`Circle: ${nodes.filter((x) => x.on).map((x) => x.m.name).join(", ") || "only the Circle Lead"}`}
       className="max-w-full"
     >
-      {/* rings */}
-      <circle cx={c} cy={c} r={outer} fill="none" stroke="#C3CCC6" strokeWidth="1" strokeDasharray="2 6" />
-      <circle cx={c} cy={c} r={inner} fill="#EEF5F1" stroke="#DDEBE5" strokeWidth="1" />
+      <circle cx={c} cy={c} r={outer} fill="none" stroke={MUTE} strokeWidth="1" strokeDasharray="2 6" />
+      <circle cx={c} cy={c} r={inner} fill="none" stroke={MUTE} strokeWidth="1" />
 
-      {/* spokes */}
       {nodes.map(({ m, x, y, on }) => (
         <line
           key={`l-${m.id}`}
@@ -50,31 +50,28 @@ export default function CircleViz({ consent, onToggle, centerLabel = "You", lead
           y1={c}
           x2={x}
           y2={y}
-          stroke={on ? "#2C6A5C" : "#C3CCC6"}
+          stroke={on ? INK : MUTE}
           strokeWidth={on ? 1.5 : 1}
           strokeDasharray={on ? undefined : "3 5"}
           style={{ transition: "stroke 250ms" }}
         />
       ))}
 
-      {/* lead on inner ring */}
-      <g>
-        <circle cx={c} cy={c - inner} r="16" fill="#3F4F8C" />
-        <text x={c} y={c - inner + 4} textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">
-          CL
-        </text>
-        <text x={c + 24} y={c - inner + 4} fontSize="11" fill="#4B5866" fontWeight="600">
-          {leadLabel}
-        </text>
-      </g>
+      {/* Circle Lead, always present */}
+      <circle cx={c} cy={c - inner} r="16" fill="#D1F470" stroke="#11110D" strokeWidth="1" />
+      <text x={c} y={c - inner + 4} textAnchor="middle" fontSize="10" fontWeight="700" fill="#11110D">
+        CL
+      </text>
+      <text x={c + 24} y={c - inner + 4} fontSize="11" fill={INK} fontWeight="600">
+        {leadLabel}
+      </text>
 
-      {/* centre: the student */}
-      <circle cx={c} cy={c} r="30" fill="#15202A" className={animate ? "animate-ring-in" : undefined} style={{ transformOrigin: "200px 200px" }} />
-      <text x={c} y={c + 4.5} textAnchor="middle" fontSize="13" fontWeight="700" fill="#fff">
+      {/* the student */}
+      <circle cx={c} cy={c} r="32" fill={dark ? "#D1F470" : "#11110D"} className={animate ? "animate-ring-in" : undefined} style={{ transformOrigin: "200px 200px" }} />
+      <text x={c} y={c + 4.5} textAnchor="middle" fontSize="13" fontWeight="700" fill={dark ? "#11110D" : "#FFFFFF"}>
         {centerLabel}
       </text>
 
-      {/* departments */}
       {nodes.map(({ m, x, y, on }, i) => {
         const below = y > c + 10;
         const labelY = below ? y + 40 : y - 32;
@@ -94,16 +91,16 @@ export default function CircleViz({ consent, onToggle, centerLabel = "You", lead
               cx={x}
               cy={y}
               r="22"
-              fill={on ? "#2C6A5C" : "#FFFFFF"}
-              stroke={on ? "#2C6A5C" : "#C3CCC6"}
-              strokeWidth="1.5"
+              fill={on ? INK : dark ? "transparent" : "#FFFFFF"}
+              stroke={on ? INK : MUTE}
+              strokeWidth="1.25"
               style={{ transition: "fill 250ms, stroke 250ms" }}
             />
-            {m.access === "story" && <circle cx={x + 15} cy={y - 15} r="5" fill={on ? "#A8690F" : "#DCE2DD"} stroke="#fff" strokeWidth="1.5" />}
-            <text x={x} y={y + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill={on ? "#fff" : "#7C8893"}>
+            {m.access === "story" && <circle cx={x + 15} cy={y - 15} r="5.5" fill={on ? "#D1F470" : dark ? "transparent" : "#FFFFFF"} stroke={on ? "#11110D" : MUTE} strokeWidth="1" />}
+            <text x={x} y={y + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill={on ? (dark ? "#11110D" : "#FFFFFF") : MUTE}>
               {m.short.slice(0, 2).toUpperCase()}
             </text>
-            <text x={x} y={labelY} textAnchor="middle" fontSize="12" fontWeight="600" fill={on ? "#15202A" : "#7C8893"}>
+            <text x={x} y={labelY} textAnchor="middle" fontSize="12" fontWeight="600" fill={on ? INK : MUTE}>
               {m.short}
             </text>
           </g>

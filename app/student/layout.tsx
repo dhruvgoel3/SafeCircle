@@ -22,15 +22,15 @@ function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   const nav = [
-    { href: "/student", label: "My cases" },
-    { href: "/student/account", label: "Privacy & account" },
+    { href: "/student", label: "My space" },
+    { href: "/student/account", label: "Privacy" },
   ];
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-line bg-mist/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3">
-          <div className="flex items-center gap-6">
+    <div className="min-h-screen bg-white">
+      <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-page items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
+          <div className="flex items-center gap-8">
             <Logo href="/student" />
             <nav className="hidden gap-1 sm:flex">
               {nav.map((n) => (
@@ -38,7 +38,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                   key={n.href}
                   href={n.href}
                   className={cx(
-                    "rounded px-3 py-1.5 text-[14px] font-semibold",
+                    "rounded-xl px-3.5 py-2 text-[14.5px] font-medium tracking-airy",
                     pathname === n.href ? "bg-paper text-ink" : "text-ink-soft hover:text-ink"
                   )}
                 >
@@ -48,8 +48,11 @@ function Shell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
           <div className="flex items-center gap-2">
-            <span className="hidden items-center gap-2 rounded-full border border-line bg-paper py-1 pl-1.5 pr-3 text-[13px] md:inline-flex" title="This is the only name staff see until you reveal yourself.">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-white">
+            <span
+              className="hidden items-center gap-2 rounded-xl bg-paper py-1.5 pl-1.5 pr-3.5 text-[13px] md:inline-flex"
+              title="This is the only name staff see until you share your identity."
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-white">
                 {user?.isAnonymous ? <EyeOff className="h-3.5 w-3.5" aria-hidden /> : <UserRound className="h-3.5 w-3.5" aria-hidden />}
               </span>
               Staff see you as <strong className="font-semibold">{profile?.alias}</strong>
@@ -64,7 +67,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                 await logout();
                 router.replace("/");
               }}
-              className="btn-ghost px-2.5"
+              className="rounded-full p-2.5 text-ink-soft hover:bg-paper hover:text-ink"
               aria-label="Sign out"
               title="Sign out"
             >
@@ -72,15 +75,15 @@ function Shell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-5xl gap-1 px-5 pb-2 sm:hidden">
+        <nav className="mx-auto flex max-w-page gap-1 px-5 pb-2 sm:hidden">
           {nav.map((n) => (
-            <Link key={n.href} href={n.href} className={cx("rounded px-3 py-1 text-[13px] font-semibold", pathname === n.href ? "bg-paper" : "text-ink-soft")}>
+            <Link key={n.href} href={n.href} className={cx("rounded-xl px-3 py-1.5 text-[13.5px] font-medium", pathname === n.href ? "bg-paper" : "text-ink-soft")}>
               {n.label}
             </Link>
           ))}
         </nav>
       </header>
-      <main className="mx-auto max-w-5xl px-5 py-8">{children}</main>
+      <main className="mx-auto max-w-page px-5 py-10 sm:px-8">{children}</main>
     </div>
   );
 }

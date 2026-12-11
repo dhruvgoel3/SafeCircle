@@ -25,7 +25,7 @@ import {
 } from "firebase/auth";
 import { auth, db } from "./firebase";
 import { makeAlias, makeCode } from "./helpers";
-import type { ActionDoc, CaseDoc, Consent, Identity, LogDoc, MessageDoc, Profile } from "./types";
+import type { ActionDoc, CaseDoc, CheckinDoc, Consent, Identity, LogDoc, MessageDoc, Profile } from "./types";
 import type { DeptId, TagId } from "./constants";
 
 /* ---------- Accounts ---------- */
@@ -133,9 +133,23 @@ export async function takeCase(caseId: string, lead: Profile) {
     leadUid: lead.uid,
     leadName: lead.name ?? "Circle Lead",
     status: "active",
+    firstContactAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
 }
+
+/* ---------- Daily check-ins ---------- */
+
+export function todayKey(d = new Date()) {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+export async function saveCheckin(uid: string, mood: number, note = "") {
+  await setDoc(doc(db, "users", uid, "checkins", todayKey()), { mood, note, at: serverTimestamp() });
+}
+
+export const useCheckins = (uid?: string) =>
+  useLive<CheckinDoc>(() => (uid ? query(collection(db, "users", uid, "checkins"), orderBy("at", "desc")) : null), [uid]);
 
 export async function setCaseStatus(caseId: string, status: "active" | "resolved") {
   await updateDoc(doc(db, "cases", caseId), { status, updatedAt: serverTimestamp() });
@@ -256,6 +270,9 @@ export const useCaseActionsForStudent = (caseId?: string, uid?: string) =>
 
 export const useCaseActionsForLead = (caseId?: string, enabled?: boolean) =>
   useLive<ActionDoc>(() => (caseId && enabled ? query(collection(db, "actions"), where("caseId", "==", caseId)) : null), [caseId, enabled]);
+
+export const useAllActions = (enabled: boolean) =>
+  useLive<ActionDoc>(() => (enabled ? query(collection(db, "actions")) : null), [enabled]);
 
 export const useDeptActions = (department?: string) =>
   useLive<ActionDoc>(() => (department ? query(collection(db, "actions"), where("department", "==", department)) : null), [department]);

@@ -1,52 +1,70 @@
 import type { Config } from "tailwindcss";
 
+/**
+ * SafeCircle design tokens, based on the reference style:
+ * warm near-black ink on white / warm-white surfaces, one electric-lime accent,
+ * forest greens for featured surfaces, flat 0-radius cards, no shadows.
+ * Token names are semantic so components read clearly.
+ */
 const config: Config = {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        mist: "#EFF2EE", // page background: pale sage-grey
-        paper: "#FFFFFF",
+        // surfaces
+        mist: "#FFFFFF", // page canvas
+        paper: "#F5F5F2", // warm surface: cards, sections
+        // ink
         ink: {
-          DEFAULT: "#15202A", // primary text: deep slate
-          soft: "#4B5866", // secondary text
-          faint: "#7C8893", // hints
+          DEFAULT: "#11110D",
+          soft: "#4F4F48",
+          faint: "#8A8B85",
         },
         line: {
-          DEFAULT: "#DCE2DD",
-          strong: "#C3CCC6",
+          DEFAULT: "rgba(17,17,13,0.11)",
+          strong: "rgba(17,17,13,0.22)",
         },
+        // the one accent
+        lime: {
+          DEFAULT: "#D1F470",
+          soft: "#EEF9CF",
+        },
+        // featured / staff surfaces
+        forest: {
+          DEFAULT: "#203524",
+          grove: "#2D4C33",
+        },
+        // "haven" = SafeCircle green, now the deep grove family
         haven: {
-          DEFAULT: "#2C6A5C", // SafeCircle green: safety, calm
-          deep: "#1E4C42",
-          soft: "#DDEBE5",
-          wash: "#EEF5F1",
+          DEFAULT: "#2D4C33",
+          deep: "#203524",
+          soft: "#EEF9CF",
+          wash: "#F5F5F2",
         },
-        amber: {
-          DEFAULT: "#A8690F", // needs attention
-          soft: "#F8ECD6",
-        },
-        alarm: {
-          DEFAULT: "#A93630", // urgent
-          soft: "#F8E4E1",
-        },
-        slateblue: {
-          DEFAULT: "#3F4F8C", // staff accent
-          soft: "#E4E8F6",
-        },
+        // functional status colours, kept muted
+        amber: { DEFAULT: "#8A5A00", soft: "#F6EBD3" },
+        alarm: { DEFAULT: "#A3261C", soft: "#F7E3E0" },
+        slateblue: { DEFAULT: "#203524", soft: "#E7ECE5" },
+        stone: "#90918C",
       },
       fontFamily: {
-        display: ["var(--font-display)", "system-ui", "sans-serif"],
-        sans: ["var(--font-body)", "system-ui", "sans-serif"],
+        display: ["var(--font-sans)", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
       },
       borderRadius: {
-        sm: "6px",
-        DEFAULT: "10px",
-        lg: "14px",
-        xl: "20px",
+        none: "0px",
+        sm: "4px", // tags
+        DEFAULT: "12px", // inputs
+        lg: "0px", // cards: flat
+        xl: "16px", // buttons, product embeds
+        "3xl": "40px", // featured banners
+      },
+      letterSpacing: {
+        airy: "0.054em",
       },
       maxWidth: {
         prose: "64ch",
+        page: "1200px",
       },
       keyframes: {
         "ring-in": {
@@ -54,13 +72,13 @@ const config: Config = {
           "100%": { opacity: "1", transform: "scale(1)" },
         },
         "fade-in": {
-          "0%": { opacity: "0" },
-          "100%": { opacity: "1" },
+          "0%": { opacity: "0", transform: "translateY(4px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
         },
       },
       animation: {
         "ring-in": "ring-in 600ms cubic-bezier(.2,.8,.2,1) both",
-        "fade-in": "fade-in 300ms ease-out both",
+        "fade-in": "fade-in 280ms ease-out both",
       },
     },
   },

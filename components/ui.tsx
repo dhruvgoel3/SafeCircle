@@ -4,16 +4,18 @@ import Link from "next/link";
 import { ReactNode } from "react";
 import { cx, initials } from "@/lib/helpers";
 import { TAGS, TagId, HELPLINES } from "@/lib/constants";
-import { Phone, LifeBuoy, Loader2 } from "lucide-react";
+import { Phone, Loader2 } from "lucide-react";
 
 export function Logo({ href = "/", tone = "dark" }: { href?: string; tone?: "dark" | "light" }) {
+  const ink = tone === "dark" ? "#11110D" : "#FFFFFF";
   return (
     <Link href={href} className="inline-flex items-center gap-2.5" aria-label="SafeCircle home">
-      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
-        <circle cx="13" cy="13" r="11.5" fill="none" stroke={tone === "dark" ? "#2C6A5C" : "#DDEBE5"} strokeWidth="1.5" strokeDasharray="3 3.2" />
-        <circle cx="13" cy="13" r="5" fill={tone === "dark" ? "#15202A" : "#fff"} />
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden>
+        <circle cx="14" cy="14" r="12.5" fill="none" stroke={ink} strokeWidth="1.25" strokeDasharray="2.5 3" />
+        <circle cx="14" cy="14" r="6" fill="#D1F470" />
+        <circle cx="14" cy="14" r="2.2" fill="#11110D" />
       </svg>
-      <span className={cx("font-display text-[19px] font-semibold tracking-tight", tone === "dark" ? "text-ink" : "text-white")}>SafeCircle</span>
+      <span className={cx("text-[19px] font-semibold tracking-[0.01em]", tone === "dark" ? "text-ink" : "text-white")}>SafeCircle</span>
     </Link>
   );
 }
@@ -28,10 +30,10 @@ export function Spinner({ label = "Loading" }: { label?: string }) {
 }
 
 export function TagChip({ id, active = true, onClick }: { id: TagId; active?: boolean; onClick?: () => void }) {
-  const cls = cx("chip border", active ? "border-haven/30 bg-haven-soft text-haven-deep" : "border-line-strong bg-paper text-ink-faint");
+  const cls = cx("chip border", active ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-ink-soft");
   if (onClick)
     return (
-      <button type="button" onClick={onClick} className={cx(cls, "transition-colors hover:border-haven")} aria-pressed={active}>
+      <button type="button" onClick={onClick} className={cx(cls, "transition-colors hover:border-ink")} aria-pressed={active}>
         {TAGS[id].label}
       </button>
     );
@@ -40,20 +42,24 @@ export function TagChip({ id, active = true, onClick }: { id: TagId; active?: bo
 
 export function Badge({ tone, children }: { tone: "urgent" | "attention" | "neutral" | "good" | "staff" | "sealed"; children: ReactNode }) {
   const map = {
-    urgent: "bg-alarm-soft text-alarm",
+    urgent: "bg-alarm text-white",
     attention: "bg-amber-soft text-amber",
-    neutral: "bg-mist text-ink-soft border border-line",
-    good: "bg-haven-soft text-haven-deep",
-    staff: "bg-slateblue-soft text-slateblue",
+    neutral: "bg-white text-ink-soft border border-line-strong",
+    good: "bg-lime text-ink",
+    staff: "bg-forest text-white",
     sealed: "bg-ink text-white",
   } as const;
   return <span className={cx("chip", map[tone])}>{children}</span>;
 }
 
-export function Avatar({ name, tone = "ink" }: { name: string; tone?: "ink" | "haven" | "staff" }) {
-  const bg = tone === "haven" ? "bg-haven" : tone === "staff" ? "bg-slateblue" : "bg-ink";
+export function Avatar({ name, tone = "ink", size = 32 }: { name: string; tone?: "ink" | "lime" | "forest"; size?: number }) {
+  const cls = tone === "lime" ? "bg-lime text-ink" : tone === "forest" ? "bg-forest text-white" : "bg-ink text-white";
   return (
-    <span className={cx("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white", bg)} aria-hidden>
+    <span
+      className={cx("inline-flex shrink-0 items-center justify-center rounded-full text-[11px] font-bold tracking-normal", cls)}
+      style={{ width: size, height: size, fontSize: Math.max(10, size / 3) }}
+      aria-hidden
+    >
       {initials(name)}
     </span>
   );
@@ -61,45 +67,40 @@ export function Avatar({ name, tone = "ink" }: { name: string; tone?: "ink" | "h
 
 export function CrisisPanel({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="rounded-lg border border-alarm/30 bg-alarm-soft p-4 animate-fade-in" role="alert">
-      <div className="flex items-start gap-3">
-        <LifeBuoy className="mt-0.5 h-5 w-5 shrink-0 text-alarm" aria-hidden />
-        <div className="min-w-0">
-          <p className="font-semibold text-alarm">If you are in danger right now, please reach out immediately.</p>
-          {!compact && (
-            <p className="mt-1 text-[14px] text-ink-soft">
-              You can keep writing here too. Your case will be marked urgent so a Circle Lead sees it first.
-            </p>
-          )}
-          <ul className="mt-3 grid gap-2 sm:grid-cols-3">
-            {HELPLINES.map((h) => (
-              <li key={h.number}>
-                <a href={`tel:${h.number.replace(/-/g, "")}`} className="flex items-center gap-2 rounded border border-alarm/20 bg-paper px-3 py-2 hover:border-alarm/50">
-                  <Phone className="h-4 w-4 text-alarm" aria-hidden />
-                  <span className="min-w-0">
-                    <span className="block text-[14px] font-bold text-ink">{h.number}</span>
-                    <span className="block truncate text-[12px] text-ink-soft">{h.name}</span>
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+    <div className="rounded-3xl bg-forest p-6 text-white animate-fade-in sm:p-8" role="alert">
+      <p className="text-[18px] font-semibold text-white">If you are in danger right now, please reach out immediately.</p>
+      {!compact && (
+        <p className="mt-1 max-w-[60ch] text-[14px] text-white/75">
+          You can keep writing here too. Your case will be marked urgent so a Circle Lead sees it first.
+        </p>
+      )}
+      <ul className="mt-5 grid gap-3 sm:grid-cols-3">
+        {HELPLINES.map((h) => (
+          <li key={h.number}>
+            <a href={`tel:${h.number.replace(/-/g, "")}`} className="flex items-center gap-3 rounded-xl bg-forest-grove px-4 py-3 hover:bg-[#365a3d]">
+              <Phone className="h-4 w-4 text-lime" aria-hidden />
+              <span className="min-w-0">
+                <span className="block text-[16px] font-semibold text-lime">{h.number}</span>
+                <span className="block truncate text-[12.5px] text-white/75">{h.name}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
 export function Empty({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
-    <div className="panel flex flex-col items-center px-6 py-14 text-center">
-      <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden className="mb-4">
-        <circle cx="28" cy="28" r="26" fill="none" stroke="#C3CCC6" strokeDasharray="3 5" />
-        <circle cx="28" cy="28" r="8" fill="#DDEBE5" />
+    <div className="panel flex flex-col items-center px-6 py-16 text-center">
+      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden className="mb-5">
+        <circle cx="32" cy="32" r="30" fill="none" stroke="#11110D" strokeOpacity="0.25" strokeDasharray="3 5" />
+        <circle cx="32" cy="32" r="10" fill="#D1F470" />
       </svg>
-      <h3 className="text-[18px] font-semibold">{title}</h3>
-      <p className="mt-1 max-w-sm text-[14px] text-ink-soft">{body}</p>
-      {action && <div className="mt-5">{action}</div>}
+      <h3 className="text-[22px] font-light">{title}</h3>
+      <p className="mt-2 max-w-sm text-[14.5px] text-ink-soft">{body}</p>
+      {action && <div className="mt-6">{action}</div>}
     </div>
   );
 }
@@ -107,9 +108,19 @@ export function Empty({ title, body, action }: { title: string; body: string; ac
 export function ErrorNote({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (
-    <p className="rounded border border-alarm/25 bg-alarm-soft px-3 py-2 text-[13px] text-alarm" role="alert">
+    <p className="border-l-2 border-alarm bg-alarm-soft px-3 py-2 text-[13.5px] text-alarm" role="alert">
       {children}
     </p>
+  );
+}
+
+export function Stat({ label, value, note, tone }: { label: string; value: ReactNode; note?: string; tone?: "alarm" | "amber" }) {
+  return (
+    <div className="bg-paper px-6 py-5">
+      <p className="text-[13px] font-semibold tracking-airy text-ink-soft">{label}</p>
+      <p className={cx("mt-2 text-[40px] font-light leading-none", tone === "alarm" ? "text-alarm" : tone === "amber" ? "text-amber" : "text-ink")}>{value}</p>
+      {note && <p className="mt-2 text-[12.5px] text-ink-faint">{note}</p>}
+    </div>
   );
 }
 
@@ -120,8 +131,10 @@ export function friendlyAuthError(e: any): string {
   if (code.includes("weak-password")) return "Use a password with at least 6 characters.";
   if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found"))
     return "Email or password is incorrect.";
-  if (code.includes("operation-not-allowed")) return "This sign-in method isn't switched on in Firebase yet.";
+  if (code.includes("operation-not-allowed")) return "This sign-in method isn't switched on yet.";
   if (code.includes("credential-already-in-use")) return "That email is already linked to another account.";
   if (code.includes("too-many-requests")) return "Too many attempts. Wait a minute and try again.";
   return e?.message ?? "Something went wrong. Try again.";
 }
+
+export { Link };

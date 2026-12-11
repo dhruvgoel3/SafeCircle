@@ -58,17 +58,17 @@ export default function NewCase() {
   const inCircle = CIRCLE.filter((m) => consent[m.id]);
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <Link href="/student" className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink-soft hover:text-ink">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Your cases
+    <div className="mx-auto max-w-5xl">
+      <Link href="/student" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-soft hover:text-ink">
+        <ArrowLeft className="h-4 w-4" aria-hidden /> My space
       </Link>
 
       {/* progress */}
-      <ol className="mt-6 grid grid-cols-3 gap-2" aria-label="Progress">
+      <ol className="mt-8 grid grid-cols-3 gap-3" aria-label="Progress">
         {STEPS.map((s, i) => (
           <li key={s} aria-current={i === step ? "step" : undefined}>
-            <div className={cx("h-1 rounded-full", i <= step ? "bg-haven" : "bg-line-strong")} />
-            <p className={cx("mt-2 text-[13px] font-semibold", i === step ? "text-ink" : "text-ink-faint")}>
+            <div className={cx("h-[3px]", i < step ? "bg-ink" : i === step ? "bg-lime" : "bg-line-strong")} />
+            <p className={cx("mt-2.5 text-[13px] font-semibold tracking-airy", i === step ? "text-ink" : "text-ink-faint")}>
               {i + 1}. {s}
             </p>
           </li>
@@ -76,12 +76,12 @@ export default function NewCase() {
       </ol>
 
       {step === 0 && (
-        <section className="mt-8 animate-fade-in">
-          <h1 className="text-[32px] font-semibold leading-tight sm:text-[38px]">What&rsquo;s going on?</h1>
-          <p className="mt-2 max-w-[60ch] text-ink-soft">
+        <section className="mt-10 animate-fade-in">
+          <h1 className="text-[42px] sm:text-[54px]">What&rsquo;s going on?</h1>
+          <p className="mt-3 max-w-[60ch] text-[16px] text-ink-soft">
             Write it the way it comes to you. You only have to tell this once. Nobody sees it until you choose your circle in the next step.
           </p>
-          <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_240px]">
+          <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_260px]">
             <div>
               <label htmlFor="story" className="sr-only">
                 Your story
@@ -93,7 +93,7 @@ export default function NewCase() {
                 rows={11}
                 autoFocus
                 placeholder="For example: Some seniors in my hostel have been ragging me for a few weeks. I've started skipping morning classes to avoid them and now I have an attendance warning…"
-                className="field resize-y text-[16px] leading-relaxed"
+                className="field min-h-[260px] resize-y p-5 text-[17px] leading-relaxed"
               />
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="text-[13px] font-semibold text-ink-soft">This involves:</span>
@@ -108,9 +108,9 @@ export default function NewCase() {
                 </div>
               )}
             </div>
-            <aside className="rounded-lg border border-line bg-haven-wash p-4 text-[14px]">
-              <p className="font-semibold text-haven-deep">If you&rsquo;re not sure what to write</p>
-              <ul className="mt-2 space-y-2 text-ink-soft">
+            <aside className="bg-paper p-6 text-[14.5px]">
+              <p className="font-semibold">If you&rsquo;re not sure what to write</p>
+              <ul className="mt-3 space-y-3 text-ink-soft">
                 <li>What has been happening?</li>
                 <li>How is it affecting your classes, sleep or hostel life?</li>
                 <li>What would make the next week easier?</li>
@@ -119,7 +119,7 @@ export default function NewCase() {
           </div>
           <div className="mt-8 flex justify-end">
             <button
-              className="btn-primary px-6 py-3"
+              className="btn-primary px-7 py-3.5"
               disabled={story.trim().length < 20}
               onClick={() => {
                 suggestCircle();
@@ -133,20 +133,20 @@ export default function NewCase() {
       )}
 
       {step === 1 && (
-        <section className="mt-8 animate-fade-in">
-          <h1 className="text-[32px] font-semibold leading-tight sm:text-[38px]">Who&rsquo;s in your circle?</h1>
-          <p className="mt-2 max-w-[62ch] text-ink-soft">
+        <section className="mt-10 animate-fade-in">
+          <h1 className="text-[42px] sm:text-[54px]">Who&rsquo;s in your circle?</h1>
+          <p className="mt-3 max-w-[62ch] text-[16px] text-ink-soft">
             We suggested a circle from what you wrote. Tap anyone to add or remove them. You can change this any time from your case page.
           </p>
-          <div className="mt-6 grid items-start gap-8 lg:grid-cols-[400px_1fr]">
-            <div className="panel flex justify-center p-4">
+          <div className="mt-8 grid items-start gap-8 lg:grid-cols-[420px_1fr]">
+            <div className="panel flex justify-center p-6 lg:sticky lg:top-24">
               <CircleViz consent={consent} onToggle={toggle} />
             </div>
             <div>
-              <div className="mb-3 flex items-start gap-3 rounded-lg border border-slateblue/20 bg-slateblue-soft p-4">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slateblue text-[11px] font-bold text-white">CL</span>
-                <p className="text-[14px] text-ink">
-                  <span className="font-semibold">Your Circle Lead is always in.</span> One trained staff member who reads your story, talks with you
+              <div className="mb-3 flex items-start gap-3 bg-forest p-5 text-white">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lime text-[11px] font-bold text-ink">CL</span>
+                <p className="text-[14.5px] text-white/80">
+                  <span className="font-semibold text-white">Your Circle Lead is always in.</span> One trained staff member who reads your story, talks with you
                   and coordinates everyone else.
                 </p>
               </div>
@@ -161,22 +161,22 @@ export default function NewCase() {
                         aria-checked={on}
                         onClick={() => toggle(m.id)}
                         className={cx(
-                          "flex w-full items-start gap-3 rounded-lg border p-4 text-left transition-colors",
-                          on ? "border-haven bg-paper" : "border-line bg-paper/60 hover:border-line-strong"
+                          "flex w-full items-start gap-4 border p-5 text-left transition-colors",
+                          on ? "border-ink bg-white" : "border-transparent bg-paper hover:border-line-strong"
                         )}
                       >
-                        <span className={cx("mt-0.5 flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors", on ? "bg-haven" : "bg-line-strong")} aria-hidden>
-                          <span className={cx("h-5 w-5 rounded-full bg-white transition-transform", on && "translate-x-5")} />
+                        <span className={cx("mt-0.5 flex h-6 w-11 shrink-0 items-center rounded-full border p-0.5 transition-colors", on ? "border-ink bg-ink" : "border-line-strong bg-white")} aria-hidden>
+                          <span className={cx("h-[18px] w-[18px] rounded-full transition-transform", on ? "translate-x-5 bg-lime" : "bg-ink/25")} />
                         </span>
                         <span className="min-w-0">
                           <span className="flex flex-wrap items-center gap-2">
-                            <span className="text-[15px] font-semibold">{m.name}</span>
+                            <span className="text-[16px] font-semibold">{m.name}</span>
                             {m.access === "story" ? (
-                              <span className="chip bg-amber-soft text-amber">
+                              <span className="chip bg-lime text-ink">
                                 <BookOpen className="h-3 w-3" aria-hidden /> Can read your story
                               </span>
                             ) : (
-                              <span className="chip bg-mist text-ink-soft">
+                              <span className="chip border border-line-strong bg-white text-ink-soft">
                                 <ListChecks className="h-3 w-3" aria-hidden /> Gets tasks only
                               </span>
                             )}
@@ -195,7 +195,7 @@ export default function NewCase() {
             <button className="btn-ghost" onClick={() => setStep(0)}>
               Back
             </button>
-            <button className="btn-primary px-6 py-3" onClick={() => setStep(2)}>
+            <button className="btn-primary px-7 py-3.5" onClick={() => setStep(2)}>
               Next: check and send
             </button>
           </div>
@@ -203,12 +203,12 @@ export default function NewCase() {
       )}
 
       {step === 2 && (
-        <section className="mt-8 animate-fade-in">
-          <h1 className="text-[32px] font-semibold leading-tight sm:text-[38px]">Check and send</h1>
-          <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_320px]">
-            <div className="panel p-5">
-              <h2 className="text-[15px] font-semibold text-ink-soft">Your story</h2>
-              <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed">{story.trim()}</p>
+        <section className="mt-10 animate-fade-in">
+          <h1 className="text-[42px] sm:text-[54px]">Check and send</h1>
+          <div className="mt-8 grid gap-5 lg:grid-cols-[1fr_340px]">
+            <div className="panel p-7">
+              <h2 className="eyebrow">Your story</h2>
+              <p className="mt-3 whitespace-pre-wrap text-[18px] font-light leading-relaxed">{story.trim()}</p>
               <div className="mt-4 flex flex-wrap gap-1.5">
                 {tags.map((t) => (
                   <TagChip key={t} id={t} />
@@ -216,9 +216,9 @@ export default function NewCase() {
               </div>
             </div>
             <div className="space-y-4">
-              <div className="panel p-5">
-                <h2 className="text-[15px] font-semibold text-ink-soft">Your circle</h2>
-                <ul className="mt-2 space-y-1.5 text-[14px]">
+              <div className="panel p-6">
+                <h2 className="eyebrow">Your circle</h2>
+                <ul className="mt-3 space-y-2 text-[14.5px]">
                   <li className="font-semibold">Circle Lead</li>
                   {inCircle.map((m) => (
                     <li key={m.id} className="flex items-center justify-between gap-2">
@@ -228,7 +228,7 @@ export default function NewCase() {
                   ))}
                 </ul>
               </div>
-              <div className="rounded-lg bg-ink p-5 text-white">
+              <div className="bg-ink p-6 text-white">
                 <p className="flex items-center gap-2 font-semibold">
                   <Lock className="h-4 w-4" aria-hidden /> You stay as {profile?.alias}
                 </p>
@@ -248,7 +248,7 @@ export default function NewCase() {
             <button className="btn-ghost" onClick={() => setStep(1)}>
               Back
             </button>
-            <button className="btn-primary px-6 py-3" disabled={busy} onClick={send}>
+            <button className="btn-primary px-7 py-3.5" disabled={busy} onClick={send}>
               {busy ? "Sending…" : "Send to my Circle Lead"}
             </button>
           </div>

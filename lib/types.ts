@@ -32,6 +32,7 @@ export interface CaseDoc {
   identity: Identity | null;
   leadUid: string | null;
   leadName: string | null;
+  firstContactAt?: any;
   createdAt: any;
   updatedAt: any;
 }
@@ -68,5 +69,12 @@ export interface LogDoc {
   actorName: string;
   actorRole: string;
   what: string;
+  at: any;
+}
+
+export interface CheckinDoc {
+  id: string; // YYYY-MM-DD
+  mood: 1 | 2 | 3 | 4 | 5;
+  note?: string;
   at: any;
 }

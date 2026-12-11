@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { SendHorizontal } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { sendMessage, useMessages } from "@/lib/data";
 import { cx, formatDate } from "@/lib/helpers";
 
@@ -12,21 +12,22 @@ interface Props {
   emptyHint: string;
   disabled?: boolean;
   disabledHint?: string;
+  quickReplies?: string[];
 }
 
-export default function Chat({ caseId, me, myName, emptyHint, disabled, disabledHint }: Props) {
+export default function Chat({ caseId, me, myName, emptyHint, disabled, disabledHint, quickReplies }: Props) {
   const { items } = useMessages(caseId);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const endRef = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "nearest" });
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [items.length]);
 
-  async function onSend(e: FormEvent) {
-    e.preventDefault();
-    const t = text.trim();
+  async function send(t: string) {
+    t = t.trim();
     if (!t) return;
     setBusy(true);
     try {
@@ -37,57 +38,73 @@ export default function Chat({ caseId, me, myName, emptyHint, disabled, disabled
     }
   }
 
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    send(text);
+  }
+
   return (
-    <div className="flex h-full min-h-[320px] flex-col">
-      <div className="flex-1 space-y-3 overflow-y-auto px-1 py-2" aria-live="polite">
-        {items.length === 0 && <p className="px-2 py-8 text-center text-[14px] text-ink-faint">{emptyHint}</p>}
+    <div className="flex h-full min-h-[360px] flex-col">
+      <div ref={scroller} className="max-h-[460px] flex-1 space-y-4 overflow-y-auto py-2 pr-1" aria-live="polite">
+        {items.length === 0 && <p className="px-2 py-10 text-center text-[14px] text-ink-faint">{emptyHint}</p>}
         {items.map((m) => {
           const mine = m.from === me;
           return (
             <div key={m.id} className={cx("flex", mine ? "justify-end" : "justify-start")}>
-              <div className={cx("max-w-[80%]")}>
-                <div
-                  className={cx(
-                    "rounded-lg px-3.5 py-2 text-[14px] leading-relaxed",
-                    mine ? "rounded-br-sm bg-haven text-white" : "rounded-bl-sm border border-line bg-mist text-ink"
-                  )}
-                >
+              <div className="max-w-[82%]">
+                <div className={cx("rounded-xl px-4 py-2.5 text-[14.5px] leading-relaxed", mine ? "rounded-br-sm bg-ink text-white" : "rounded-bl-sm bg-white text-ink")}>
                   {m.text}
                 </div>
                 <p className={cx("mt-1 text-[11.5px] text-ink-faint", mine && "text-right")}>
-                  {mine ? "You" : m.senderName} · {formatDate(m.at, true)}
+                  {mine ? "You" : m.senderName}, {formatDate(m.at, true)}
                 </p>
               </div>
             </div>
           );
         })}
-        <div ref={endRef} />
       </div>
       {disabled ? (
-        <p className="border-t border-line px-2 pt-3 text-[13px] text-ink-faint">{disabledHint}</p>
+        <p className="border-t border-line pt-4 text-[13.5px] text-ink-faint">{disabledHint}</p>
       ) : (
-        <form onSubmit={onSend} className="flex items-end gap-2 border-t border-line pt-3">
-          <label htmlFor={`msg-${caseId}`} className="sr-only">
-            Message
-          </label>
-          <textarea
-            id={`msg-${caseId}`}
-            rows={1}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                onSend(e as any);
-              }
-            }}
-            placeholder="Write a message"
-            className="field max-h-32 min-h-[44px] resize-none"
-          />
-          <button type="submit" className="btn-primary h-[44px] px-3.5" disabled={busy || !text.trim()} aria-label="Send message">
-            <SendHorizontal className="h-4 w-4" aria-hidden />
-          </button>
-        </form>
+        <div className="border-t border-line pt-4">
+          {quickReplies && quickReplies.length > 0 && (
+            <div className="mb-3 flex flex-wrap gap-2">
+              {quickReplies.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => setText(q)}
+                  className="max-w-full truncate rounded-xl border border-line-strong bg-white px-3 py-1.5 text-left text-[12.5px] text-ink-soft hover:border-ink hover:text-ink"
+                  title={q}
+                >
+                  {q.length > 48 ? q.slice(0, 46) + "…" : q}
+                </button>
+              ))}
+            </div>
+          )}
+          <form onSubmit={onSubmit} className="flex items-end gap-2">
+            <label htmlFor={`msg-${caseId}`} className="sr-only">
+              Message
+            </label>
+            <textarea
+              id={`msg-${caseId}`}
+              rows={1}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  send(text);
+                }
+              }}
+              placeholder="Write a message"
+              className="field max-h-32 min-h-[48px] resize-none bg-white"
+            />
+            <button type="submit" className="btn-primary h-[48px] w-[48px] shrink-0 rounded-full p-0" disabled={busy || !text.trim()} aria-label="Send message">
+              <ArrowUp className="h-5 w-5" aria-hidden />
+            </button>
+          </form>
+        </div>
       )}
     </div>
   );

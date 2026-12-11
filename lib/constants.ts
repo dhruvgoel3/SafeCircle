@@ -122,3 +122,92 @@ export const HELPLINES = [
 // Shared demo code that lets staff create Circle Lead / department accounts.
 // The same value is checked server-side in firestore.rules.
 export const STAFF_CODE_HINT = "Ask the hackathon team for the staff access code";
+
+export const MOODS = [
+  { value: 1, label: "Struggling", face: "😞" },
+  { value: 2, label: "Low", face: "🙁" },
+  { value: 3, label: "Okay", face: "😐" },
+  { value: 4, label: "Good", face: "🙂" },
+  { value: 5, label: "Great", face: "😄" },
+] as const;
+
+export interface Resource {
+  id: string;
+  title: string;
+  minutes: number;
+  for: TagId[];
+  steps: string[];
+}
+
+/** Short, practical self-help for the time between asking and being seen. */
+export const RESOURCES: Resource[] = [
+  {
+    id: "breathing",
+    title: "Box breathing for a racing mind",
+    minutes: 2,
+    for: ["wellbeing", "ragging", "academics"],
+    steps: [
+      "Breathe in through your nose for 4 counts.",
+      "Hold for 4 counts.",
+      "Breathe out slowly for 4 counts.",
+      "Hold for 4 counts. Repeat four times.",
+    ],
+  },
+  {
+    id: "ragging-rights",
+    title: "Your rights if you are being ragged",
+    minutes: 3,
+    for: ["ragging", "hostel"],
+    steps: [
+      "Ragging is a punishable offence under UGC regulations, in any form: physical, verbal or online.",
+      "Every college must have an anti-ragging committee and squad. You can report confidentially.",
+      "The National Anti-Ragging Helpline is free and open 24×7: 1800-180-5522.",
+      "Write down dates, places and names while you remember them. It helps any inquiry.",
+    ],
+  },
+  {
+    id: "exam-plan",
+    title: "A 15-minute plan when exams feel too big",
+    minutes: 5,
+    for: ["academics", "wellbeing"],
+    steps: [
+      "Write every topic on paper. Seeing it all usually makes it smaller.",
+      "Circle the three that count for the most marks.",
+      "Study one of them for 25 minutes, then take a 5-minute break away from your phone.",
+      "Tell your tutor early if you're behind. Extensions are easier before the deadline.",
+    ],
+  },
+  {
+    id: "sleep",
+    title: "Resetting your sleep this week",
+    minutes: 3,
+    for: ["wellbeing", "hostel"],
+    steps: [
+      "Wake up at the same time every day, even after a bad night.",
+      "No screens in bed for the last 30 minutes. Keep the phone across the room.",
+      "If you can't sleep after 20 minutes, get up, read something dull, and try again.",
+    ],
+  },
+  {
+    id: "attendance",
+    title: "Behind on attendance? What to do first",
+    minutes: 2,
+    for: ["attendance", "academics"],
+    steps: [
+      "Check your exact percentage on the student portal so you know the real gap.",
+      "Keep any medical slips or proof of what's been happening.",
+      "Ask your Circle Lead about a support hold. The attendance office only sees the task, never your story.",
+    ],
+  },
+  {
+    id: "money",
+    title: "When fees or money are the worry",
+    minutes: 3,
+    for: ["money"],
+    steps: [
+      "Most universities can split fees into instalments if you ask before the due date.",
+      "Check the National Scholarship Portal and your state's scholarship site for open schemes.",
+      "Your Circle Lead can connect you with the accounts office without sharing your story.",
+    ],
+  },
+];

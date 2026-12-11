@@ -40,22 +40,23 @@ export default function Start() {
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="mx-auto flex max-w-3xl items-center justify-between px-5 py-5">
+    <div className="min-h-screen bg-white">
+      <header className="mx-auto flex max-w-page items-center justify-between px-5 py-5 sm:px-8">
         <Logo />
-        <Link href="/login" className="text-[14px] font-semibold text-ink-soft hover:text-ink">
+        <Link href="/login" className="link text-[14px]">
           I already have an account
         </Link>
       </header>
 
-      <main className="mx-auto max-w-3xl px-5 pb-16 pt-6">
-        <h1 className="text-[36px] font-semibold leading-tight sm:text-[44px]">How would you like to start?</h1>
-        <p className="mt-3 max-w-[56ch] text-[16px] text-ink-soft">
+      <main className="mx-auto max-w-3xl px-5 pb-20 pt-10">
+        <p className="eyebrow">Step 1 of 4</p>
+        <h1 className="mt-3 text-[44px] sm:text-[56px]">How would you like to start?</h1>
+        <p className="mt-4 max-w-[56ch] text-[17px] text-ink-soft">
           Either way, staff will only know you by a random name like <span className="font-semibold text-ink">Quiet Falcon</span> until you
           decide to tell them who you are.
         </p>
 
-        <div className="mt-8 grid gap-4 md:grid-cols-2" role="radiogroup" aria-label="How to start">
+        <div className="mt-10 grid gap-4 md:grid-cols-2" role="radiogroup" aria-label="How to start">
           <Option
             selected={mode === "anon"}
             onSelect={() => setMode("anon")}
@@ -72,7 +73,7 @@ export default function Start() {
           />
         </div>
 
-        <form onSubmit={go} className="panel mt-6 p-5 sm:p-6">
+        <form onSubmit={go} className="panel mt-4 p-6 sm:p-7">
           {mode === "email" && (
             <div className="mb-5 grid gap-4 sm:grid-cols-2 animate-fade-in">
               <div>
@@ -100,10 +101,10 @@ export default function Start() {
           )}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="flex items-center gap-2 text-[13.5px] text-ink-soft">
-              <Lock className="h-4 w-4 text-haven" aria-hidden />
+              <Lock className="h-4 w-4" aria-hidden />
               Nothing is shared until you choose who&rsquo;s in your circle.
             </p>
-            <button type="submit" className="btn-primary px-6 py-3" disabled={busy}>
+            <button type="submit" className="btn-primary px-7 py-3.5" disabled={busy}>
               {busy ? "Setting up…" : mode === "anon" ? "Start anonymously" : "Create private account"}
             </button>
           </div>
@@ -131,16 +132,16 @@ function Option({ selected, onSelect, icon, title, body }: { selected: boolean; 
       aria-checked={selected}
       onClick={onSelect}
       className={cx(
-        "rounded-lg border bg-paper p-5 text-left transition-colors",
-        selected ? "border-haven ring-2 ring-haven-soft" : "border-line hover:border-line-strong"
+        "border p-6 text-left transition-colors",
+        selected ? "border-ink bg-white" : "border-transparent bg-paper hover:border-line-strong"
       )}
     >
       <div className="flex items-center justify-between">
-        <span className={cx("flex h-10 w-10 items-center justify-center rounded-full", selected ? "bg-haven text-white" : "bg-mist text-ink-soft")}>{icon}</span>
-        <span className={cx("h-4 w-4 rounded-full border-2", selected ? "border-haven bg-haven shadow-[inset_0_0_0_2px_#fff]" : "border-line-strong")} aria-hidden />
+        <span className={cx("flex h-11 w-11 items-center justify-center rounded-full", selected ? "bg-lime text-ink" : "bg-white text-ink-soft")}>{icon}</span>
+        <span className={cx("h-5 w-5 rounded-full border", selected ? "border-ink bg-ink shadow-[inset_0_0_0_4px_#fff]" : "border-line-strong bg-white")} aria-hidden />
       </div>
-      <h2 className="mt-4 text-[19px] font-semibold">{title}</h2>
-      <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">{body}</p>
+      <h2 className="mt-6 text-[21px] font-medium">{title}</h2>
+      <p className="mt-2 text-[14.5px] leading-relaxed text-ink-soft">{body}</p>
     </button>
   );
 }

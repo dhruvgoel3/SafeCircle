@@ -31,7 +31,7 @@ export default function DemoSwitcher() {
     };
   }, [open]);
 
-  if (!DEMO_MODE || pathname === "/demo") return null;
+  if (!DEMO_MODE || pathname === "/demo" || pathname === "/journey" || pathname === "/") return null;
 
   const current = demoKeyFor(user?.email);
   const label = !profile
@@ -61,14 +61,14 @@ export default function DemoSwitcher() {
   return (
     <div ref={panel} className="fixed bottom-4 right-4 z-50 flex flex-col items-end print:hidden">
       {open && (
-        <div className="mb-2 w-[300px] rounded-xl border border-line-strong bg-paper p-3 shadow-[0_12px_32px_rgba(21,32,42,0.16)] animate-fade-in" role="dialog" aria-label="Switch demo role">
+        <div className="mb-2 w-[310px] rounded-xl border border-ink bg-white p-3 animate-fade-in" role="dialog" aria-label="Switch demo role">
           <div className="flex items-center justify-between px-1 pb-2">
-            <p className="text-[13px] font-semibold text-ink-soft">Switch role</p>
-            <button onClick={() => setOpen(false)} className="rounded p-1 text-ink-faint hover:bg-mist" aria-label="Close">
+            <p className="text-[13px] font-semibold tracking-airy text-ink">View the platform as</p>
+            <button onClick={() => setOpen(false)} className="rounded-full p-1 text-ink-faint hover:bg-paper" aria-label="Close">
               <X className="h-4 w-4" aria-hidden />
             </button>
           </div>
-          {user?.isAnonymous && <p className="mb-2 rounded bg-amber-soft px-2.5 py-1.5 text-[12px] text-amber">Switching ends this anonymous session.</p>}
+          {user?.isAnonymous && <p className="mb-2 bg-amber-soft px-2.5 py-1.5 text-[12px] text-amber">Switching ends this anonymous session.</p>}
           <ul className="space-y-0.5">
             {DEMO_ACCOUNTS.map((a) => {
               const active = current === a.key;
@@ -78,13 +78,13 @@ export default function DemoSwitcher() {
                     onClick={() => switchTo(a.key)}
                     disabled={!!busy || active}
                     className={cx(
-                      "flex w-full items-center justify-between gap-2 rounded px-2.5 py-2 text-left text-[14px]",
-                      active ? "bg-haven-wash font-semibold text-haven-deep" : "hover:bg-mist"
+                      "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[14px]",
+                      active ? "bg-lime font-semibold text-ink" : "hover:bg-paper"
                     )}
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{a.title}</span>
-                      <span className="block truncate text-[12px] text-ink-faint">{a.person.replace(" (shown to staff as a random alias)", "")}</span>
+                      <span className="block truncate text-[12px] text-ink-soft">{a.person.replace(" (shown to staff as a random alias)", "")}</span>
                     </span>
                     {busy === a.key ? (
                       <Loader2 className="h-4 w-4 animate-spin text-ink-faint" aria-hidden />
@@ -98,8 +98,8 @@ export default function DemoSwitcher() {
           </ul>
           {error && <p className="mt-2 px-1 text-[12px] text-alarm">{error}</p>}
           <div className="mt-2 flex gap-1 border-t border-line pt-2">
-            <Link href="/demo" onClick={() => setOpen(false)} className="btn-ghost flex-1 py-2 text-[13px]">
-              <Compass className="h-4 w-4" aria-hidden /> Demo guide
+            <Link href="/journey" onClick={() => setOpen(false)} className="btn-ghost flex-1 py-2 text-[13px]">
+              <Compass className="h-4 w-4" aria-hidden /> The journey
             </Link>
             {profile && (
               <button
@@ -119,10 +119,10 @@ export default function DemoSwitcher() {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-full border border-ink bg-ink py-2 pl-3 pr-4 text-[13px] font-semibold text-white shadow-[0_6px_20px_rgba(21,32,42,0.25)] hover:bg-ink/90"
+        className="flex items-center gap-2 rounded-xl border border-ink bg-ink py-2.5 pl-3.5 pr-4 text-[13px] font-semibold tracking-airy text-white hover:bg-[#2a2a24]"
       >
         <ArrowLeftRight className="h-4 w-4" aria-hidden />
-        <span className="text-white/60">Demo</span>
+        <span className="text-white/55">Viewing as</span>
         <span>{label}</span>
       </button>
     </div>

@@ -4,10 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cx } from "@/lib/helpers";
 
-/**
- * A short "what you do here" strip at the top of each dashboard, so anyone (a judge, a new
- * staff member) understands the screen in five seconds. Collapsible; remembers the choice.
- */
+/** "What you do here" strip at the top of each dashboard. Collapsible; remembers the choice. */
 export default function RoleIntro({ id, role, title, steps }: { id: string; role: string; title: string; steps: string[] }) {
   const key = `intro-${id}`;
   const [open, setOpen] = useState(true);
@@ -27,20 +24,20 @@ export default function RoleIntro({ id, role, title, steps }: { id: string; role
   }
 
   return (
-    <section className="mb-6 rounded-lg border border-slateblue/20 bg-slateblue-soft/60">
-      <button onClick={toggle} aria-expanded={open} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="chip bg-slateblue text-white">{role}</span>
-          <span className="text-[14.5px] font-semibold text-ink">{title}</span>
+    <section className="mb-8 bg-paper">
+      <button onClick={toggle} aria-expanded={open} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left">
+        <span className="flex flex-wrap items-center gap-3">
+          <span className="chip bg-lime text-ink">{role}</span>
+          <span className="text-[15px] font-medium text-ink">{title}</span>
         </span>
         <ChevronDown className={cx("h-4 w-4 shrink-0 text-ink-soft transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       {open && (
-        <ol className="grid gap-x-6 gap-y-2 px-4 pb-4 text-[13.5px] text-ink sm:grid-cols-3">
+        <ol className="grid gap-x-8 gap-y-3 border-t border-line px-5 pb-5 pt-4 text-[14px] text-ink sm:grid-cols-3">
           {steps.map((s, i) => (
-            <li key={s} className="flex gap-2">
-              <span className="font-display font-semibold text-slateblue">{i + 1}</span>
-              <span>{s}</span>
+            <li key={s} className="flex gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-ink text-[12px] font-semibold">{i + 1}</span>
+              <span className="text-ink-soft">{s}</span>
             </li>
           ))}
         </ol>

@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource-variable/figtree";
+import "@fontsource-variable/dm-sans";
 import { AuthProvider } from "@/lib/auth";
 import DemoSwitcher from "@/components/DemoSwitcher";
 import "./globals.css";
@@ -10,7 +9,7 @@ export const metadata: Metadata = {
   description: "A private way for students to ask their university for help. Start anonymously, tell your story once, and decide which teams can see it.",
 };
 
-export const viewport: Viewport = { themeColor: "#EFF2EE" };
+export const viewport: Viewport = { themeColor: "#FFFFFF" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

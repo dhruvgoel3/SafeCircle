@@ -4,8 +4,7 @@
 
 @layer base {
   :root {
-    --font-display: "Bricolage Grotesque Variable";
-    --font-body: "Figtree Variable";
+    --font-sans: "DM Sans Variable";
   }
   html {
     -webkit-font-smoothing: antialiased;
@@ -14,51 +13,76 @@
   body {
     @apply bg-mist font-sans text-ink;
     font-size: 15px;
-    line-height: 1.55;
+    line-height: 1.56;
+    letter-spacing: 0.02em;
   }
   h1,
   h2,
-  h3 {
-    @apply font-display text-ink;
-    letter-spacing: -0.015em;
+  h3,
+  h4 {
+    @apply text-ink;
+    letter-spacing: 0.005em;
+  }
+  /* Display headlines whisper: weight 300 is the typographic signature. */
+  h1 {
+    font-weight: 300 !important;
+    line-height: 1.05;
+  }
+  .display {
+    font-weight: 300 !important;
+    line-height: 1.1;
   }
   ::selection {
-    background: #ddebe5;
+    background: #d1f470;
+    color: #11110d;
   }
   :focus-visible {
-    outline: 2px solid #2c6a5c;
+    outline: 2px solid #11110d;
     outline-offset: 2px;
-    border-radius: 6px;
   }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded px-4 py-2.5 text-[14px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border px-5 py-2.5 text-[15px] font-semibold tracking-airy transition-colors disabled:cursor-not-allowed disabled:opacity-45;
   }
+  /* The lime CTA: one per view, carries the interactive weight. */
   .btn-primary {
-    @apply btn bg-haven text-white hover:bg-haven-deep;
+    @apply btn border-lime bg-lime text-ink hover:border-[#c3e85c] hover:bg-[#c3e85c];
+  }
+  .btn-dark {
+    @apply btn border-ink bg-ink text-white hover:bg-[#2a2a24];
   }
   .btn-quiet {
-    @apply btn border border-line-strong bg-paper text-ink hover:border-ink-faint;
+    @apply btn border-ink bg-transparent text-ink hover:bg-ink hover:text-white;
   }
   .btn-ghost {
-    @apply btn text-ink-soft hover:bg-haven-wash hover:text-ink;
+    @apply btn border-transparent text-ink-soft hover:text-ink hover:underline hover:underline-offset-4;
   }
   .btn-danger {
-    @apply btn bg-alarm text-white hover:opacity-90;
+    @apply btn border-alarm bg-alarm text-white hover:opacity-90;
   }
   .field {
-    @apply w-full rounded border border-line-strong bg-paper px-3.5 py-2.5 text-[15px] text-ink placeholder:text-ink-faint focus:border-haven focus:outline-none focus:ring-2 focus:ring-haven-soft;
+    @apply w-full rounded border border-ink/70 bg-ink/[0.04] px-3.5 py-3 text-[15px] text-ink placeholder:text-ink-faint focus:border-ink focus:bg-white focus:outline-none;
   }
   .label {
-    @apply mb-1.5 block text-[13px] font-semibold text-ink-soft;
+    @apply mb-1.5 block text-[13px] font-semibold tracking-airy text-ink;
   }
+  /* Flat card: warm surface, zero radius, no border, no shadow. */
   .panel {
-    @apply rounded-lg border border-line bg-paper;
+    @apply rounded-none bg-paper;
+  }
+  .panel-white {
+    @apply rounded-none border border-line bg-white;
   }
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-semibold;
+    @apply inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-[12px] font-semibold tracking-airy;
+  }
+  .eyebrow {
+    @apply text-[13px] font-semibold tracking-airy text-ink-soft;
+  }
+  .link {
+    @apply font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink;
   }
 }
 

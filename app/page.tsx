@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { EyeOff, KeyRound, ScrollText, ShieldCheck } from "lucide-react";
+import { Check, EyeOff, KeyRound, ListChecks, ScrollText } from "lucide-react";
 import CircleViz from "@/components/CircleViz";
-import { Logo } from "@/components/ui";
-import { HELPLINES } from "@/lib/constants";
+import { CrisisPanel, Logo } from "@/components/ui";
 import { useAuth, homeFor } from "@/lib/auth";
 import { DEMO_MODE } from "@/lib/demo";
 
@@ -14,184 +13,224 @@ export default function Landing() {
   const { profile } = useAuth();
 
   return (
-    <div className="min-h-screen">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
-        <Logo />
-        <nav className="flex items-center gap-1 text-[14px]">
-          {profile ? (
-            <Link href={homeFor(profile.role)} className="btn-quiet">
-              Open my dashboard
+    <div className="min-h-screen bg-white">
+      {/* announcement strip */}
+      <div className="bg-black px-5 py-2.5 text-center text-[13.5px] text-white">
+        Built for the ServiceNow student-wellbeing challenge.{" "}
+        <Link href="/journey" className="font-semibold text-lime underline underline-offset-4">
+          See the full journey
+        </Link>
+      </div>
+
+      <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-page items-center justify-between px-5 py-4 sm:px-8">
+          <Logo />
+          <nav className="hidden items-center gap-7 text-[15px] font-medium tracking-airy md:flex">
+            <a href="#how" className="hover:underline hover:underline-offset-4">
+              How it works
+            </a>
+            <Link href="/journey" className="hover:underline hover:underline-offset-4">
+              The journey
             </Link>
-          ) : (
-            <>
-              {DEMO_MODE && (
-                <Link href="/demo" className="btn-ghost">
-                  Demo guide
+            <Link href="/staff" className="hover:underline hover:underline-offset-4">
+              For university staff
+            </Link>
+          </nav>
+          <div className="flex items-center gap-2">
+            {profile ? (
+              <Link href={homeFor(profile.role)} className="btn-primary">
+                Open my dashboard
+              </Link>
+            ) : (
+              <>
+                <Link href="/login" className="btn-ghost hidden sm:inline-flex">
+                  Sign in
                 </Link>
-              )}
-              <Link href="/staff" className="btn-ghost">
-                Staff sign in
-              </Link>
-              <Link href="/login" className="btn-quiet">
-                Student sign in
-              </Link>
-            </>
-          )}
-        </nav>
+                <Link href="/start" className="btn-primary">
+                  Get support
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
       </header>
 
-      {/* Hero */}
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-6 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:pt-14">
-        <div>
-          <h1 className="text-[44px] font-semibold leading-[1.02] sm:text-[60px] lg:text-[68px]">
-            Tell it once.
-            <br />
-            Choose who&rsquo;s in your circle.
-          </h1>
-          <p className="mt-6 max-w-[52ch] text-[17px] leading-relaxed text-ink-soft">
-            SafeCircle is a private way to ask your university for help. Start without giving your name, share your story one time, and decide
-            exactly which teams can read it and which only get a task.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/start" className="btn-primary px-6 py-3 text-[15px]">
-              Get support
-            </Link>
-            <Link href={DEMO_MODE ? "/demo" : "/login"} className="btn-quiet px-6 py-3 text-[15px]">
-              {DEMO_MODE ? "Try every role" : "Continue my case"}
-            </Link>
-          </div>
-          <ul className="mt-9 grid max-w-lg gap-3 text-[14px] text-ink-soft sm:grid-cols-2">
-            <li className="flex items-center gap-2.5">
-              <EyeOff className="h-4 w-4 text-haven" aria-hidden /> No name needed to start
-            </li>
-            <li className="flex items-center gap-2.5">
-              <KeyRound className="h-4 w-4 text-haven" aria-hidden /> You hold the key to your story
-            </li>
-            <li className="flex items-center gap-2.5">
-              <ShieldCheck className="h-4 w-4 text-haven" aria-hidden /> Departments get tasks, not secrets
-            </li>
-            <li className="flex items-center gap-2.5">
-              <ScrollText className="h-4 w-4 text-haven" aria-hidden /> You see every time someone looks
-            </li>
-          </ul>
+      {/* hero */}
+      <section className="px-5 pb-0 pt-16 text-center sm:px-8 sm:pt-24">
+        <p className="eyebrow">Student wellbeing, joined up</p>
+        <h1 className="mx-auto mt-5 max-w-[16ch] text-[46px] sm:text-[64px] lg:text-[74px]">Tell it once. Choose who&rsquo;s in your circle.</h1>
+        <p className="mx-auto mt-6 max-w-[58ch] text-[18px] leading-relaxed text-ink-soft">
+          A private way to ask your university for help. Start without your name, share your story one time, and decide which teams can read it and which
+          only get a task.
+        </p>
+        <div className="mt-9 flex flex-wrap justify-center gap-3">
+          <Link href="/start" className="btn-primary px-7 py-3.5 text-[16px]">
+            Get support privately
+          </Link>
+          <Link href="/login" className="btn-quiet px-7 py-3.5 text-[16px]">
+            Continue my case
+          </Link>
         </div>
-
-        <figure className="panel relative mx-auto w-full max-w-[460px] p-6">
-          <div className="flex justify-center">
-            <CircleViz consent={demoConsent} centerLabel="Dhruv" animate size={380} />
-          </div>
-          <figcaption className="mt-2 border-t border-line pt-4 text-[13.5px] leading-relaxed text-ink-soft">
-            <span className="font-semibold text-ink">Dhruv&rsquo;s circle.</span> Counselling and the anti-ragging committee can read his story
-            (amber dot). The attendance office is in the circle too, but it only ever receives one task: hold the penalty.
-          </figcaption>
-        </figure>
+        <p className="mt-4 text-[13.5px] text-ink-faint">No name, roll number or email needed to start.</p>
       </section>
 
-      {/* Three views */}
-      <section className="border-y border-line bg-paper">
-        <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
-          <h2 className="max-w-[24ch] text-[32px] font-semibold leading-tight sm:text-[38px]">One case. Three people. Three very different views.</h2>
-          <p className="mt-3 max-w-[60ch] text-ink-soft">
-            Most systems give staff a full view of the student. SafeCircle gives each person only what they need to act, and the student decides the rest.
-          </p>
-
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
-            <ViewCard who="The student" sees="Their whole story, the tracker and a log of every view.">
-              <p className="text-[13px] text-ink-faint">Case SC-7F3K</p>
-              <p className="mt-1 text-[14px] leading-relaxed">
-                &ldquo;Seniors in Block C have been ragging me for three weeks. I stopped going to morning classes and now I&rsquo;ve got an
-                attendance warning&hellip;&rdquo;
+      {/* product embed */}
+      <section className="relative mt-16 px-5 sm:px-8">
+        <div className="absolute inset-x-0 bottom-0 top-1/3 bg-paper" aria-hidden />
+        <div className="relative mx-auto max-w-[1040px] overflow-hidden rounded-xl border border-ink/15 bg-white">
+          <div className="flex items-center gap-2 border-b border-line px-5 py-3">
+            <span className="h-2.5 w-2.5 rounded-full bg-ink/15" />
+            <span className="h-2.5 w-2.5 rounded-full bg-ink/15" />
+            <span className="h-2.5 w-2.5 rounded-full bg-ink/15" />
+            <span className="ml-3 text-[12.5px] text-ink-faint">safecircle / my case SC-7F3K</span>
+          </div>
+          <div className="grid gap-0 text-left md:grid-cols-[1fr_1.1fr]">
+            <div className="border-b border-line p-7 md:border-b-0 md:border-r">
+              <div className="flex flex-wrap gap-1.5">
+                <span className="chip bg-ink text-white">Identity sealed</span>
+                <span className="chip border border-line-strong">Ragging</span>
+                <span className="chip border border-line-strong">Attendance</span>
+              </div>
+              <p className="mt-4 text-[22px] font-light leading-snug">Seniors in Block C have been ragging me for three weeks</p>
+              <ol className="mt-6 space-y-4">
+                {[
+                  ["Case received", "Only you and your Circle Lead can open it", true],
+                  ["Ms. Anjali Sharma is your Circle Lead", "Picked up in 2 hours", true],
+                  ["Attendance office: hold penalty", "Done, the same day", true],
+                  ["Counselling: first session", "Monday, 11:00", false],
+                ].map(([t, d, done]) => (
+                  <li key={t as string} className="flex gap-3">
+                    <span
+                      className={
+                        done
+                          ? "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-ink bg-lime"
+                          : "mt-0.5 h-6 w-6 shrink-0 rounded-full border border-line-strong"
+                      }
+                    >
+                      {done ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+                    </span>
+                    <span>
+                      <span className="block text-[14px] font-semibold">{t}</span>
+                      <span className="block text-[12.5px] text-ink-faint">{d}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div className="flex flex-col items-center justify-center bg-paper p-6">
+              <CircleViz consent={demoConsent} centerLabel="You" animate size={330} />
+              <p className="mt-1 max-w-[40ch] text-center text-[13px] text-ink-soft">
+                Counselling and the anti-ragging committee can read the story. The attendance office only receives one task.
               </p>
-              <div className="mt-3 space-y-1.5 text-[13px]">
-                <Row done>Attendance hold applied</Row>
-                <Row>Counselling on Monday, 11:00</Row>
-              </div>
-            </ViewCard>
-
-            <ViewCard who="The Circle Lead" sees="The parts of the story the student allowed, and the tools to coordinate.">
-              <p className="text-[13px] text-ink-faint">Steady River · identity sealed</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <span className="chip bg-haven-soft text-haven-deep">Ragging</span>
-                <span className="chip bg-haven-soft text-haven-deep">Attendance</span>
-                <span className="chip bg-haven-soft text-haven-deep">Academics</span>
-              </div>
-              <div className="mt-3 rounded border border-line bg-mist px-3 py-2 text-[13px]">
-                New action for the attendance office
-                <br />
-                <span className="text-ink-soft">&ldquo;Hold attendance penalty&rdquo;</span>
-              </div>
-            </ViewCard>
-
-            <ViewCard who="The attendance office" sees="One task. No story, no reason, nothing to gossip about.">
-              <p className="text-[13px] text-ink-faint">Roll 2241</p>
-              <p className="mt-1 text-[15px] font-semibold">Hold attendance penalty while a support case is active</p>
-              <p className="mt-1 text-[13px] text-ink-soft">Review by 15 Jan</p>
-              <span className="btn-primary mt-3 px-3 py-1.5 text-[13px]">Mark done</span>
-            </ViewCard>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* How it works: a real sequence, so it is numbered */}
-      <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
-        <h2 className="text-[32px] font-semibold sm:text-[38px]">How it works</h2>
-        <ol className="mt-8 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            ["Start privately", "Begin without an email, or with one that staff never see. You get a name like “Quiet Falcon”."],
-            ["Tell your story once", "Write it the way it comes. SafeCircle spots what it involves and suggests who can help."],
-            ["Choose your circle", "Switch each team on or off. Some can read your story, others only receive a task."],
-            ["Track every step", "One Circle Lead coordinates. You see each task finish and every time someone views your case."],
-          ].map(([t, d], i) => (
-            <li key={t} className="border-t-2 border-ink pt-4">
-              <span className="font-display text-[15px] font-semibold text-haven">{i + 1}</span>
-              <h3 className="mt-1 text-[19px] font-semibold">{t}</h3>
-              <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">{d}</p>
-            </li>
-          ))}
-        </ol>
+      {/* problem */}
+      <section className="bg-paper px-5 pb-24 pt-20 sm:px-8">
+        <div className="mx-auto max-w-page">
+          <div className="rounded-3xl bg-forest px-8 py-12 text-white sm:px-14">
+            <p className="text-[14px] font-semibold tracking-airy text-white/70">The problem universities face</p>
+            <h2 className="display mt-3 max-w-[24ch] text-[34px] text-white sm:text-[44px]">A wellbeing crisis nobody can fully see.</h2>
+            <dl className="mt-10 grid gap-8 sm:grid-cols-3">
+              {[
+                ["40%", "rise in mental-health referrals"],
+                ["12", "departments, each holding one piece of the story"],
+                ["3 weeks", "typical wait for a first appointment"],
+              ].map(([n, l]) => (
+                <div key={n} className="border-t border-white/20 pt-5">
+                  <dt className="text-[52px] font-light leading-none text-lime">{n}</dt>
+                  <dd className="mt-3 text-[15px] text-white/80">{l}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      {/* how */}
+      <section id="how" className="scroll-mt-24 px-5 py-24 sm:px-8">
+        <div className="mx-auto max-w-page">
+          <p className="eyebrow">How it works</p>
+          <h2 className="display mt-3 max-w-[22ch] text-[36px] sm:text-[48px]">Four steps from &ldquo;I&rsquo;m not okay&rdquo; to real help.</h2>
+          <ol className="mt-12 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              [EyeOff, "Start privately", "No email needed. Staff only ever see a name like “Quiet Falcon” until you choose otherwise."],
+              [ScrollText, "Tell your story once", "Write it the way it comes. SafeCircle spots what it involves and suggests who can help."],
+              [KeyRound, "Choose your circle", "Switch each team on or off. Some can read your story; others only ever receive a task."],
+              [ListChecks, "Watch it get done", "One Circle Lead coordinates. You see every task finish, and every time someone opens your case."],
+            ].map(([Icon, t, d]: any, i) => (
+              <li key={t} className="bg-white p-7">
+                <div className="flex items-center justify-between">
+                  <Icon className="h-5 w-5" aria-hidden />
+                  <span className="text-[13px] font-semibold text-ink-faint">{i + 1}</span>
+                </div>
+                <h3 className="mt-8 text-[20px] font-medium">{t}</h3>
+                <p className="mt-2 text-[14.5px] leading-relaxed text-ink-soft">{d}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* three views */}
+      <section className="bg-paper px-5 py-24 sm:px-8">
+        <div className="mx-auto max-w-page">
+          <p className="eyebrow">One case, three views</p>
+          <h2 className="display mt-3 max-w-[24ch] text-[36px] sm:text-[48px]">Each person sees only what they need to act.</h2>
+          <div className="mt-12 grid gap-6 md:grid-cols-3">
+            {[
+              ["The student", "Their story, a live tracker and every view of their case.", "“Seniors in Block C have been ragging me for three weeks. I stopped going to morning classes…”"],
+              ["The Circle Lead", "The story as the student allowed it, and the tools to coordinate.", "Steady River, identity sealed. Ragging, Attendance. New action card for the attendance office."],
+              ["The attendance office", "One task. No story, no reason, nothing to gossip about.", "Roll 2241. Hold attendance penalty while a support case is active. Mark done."],
+            ].map(([who, sees, sample]) => (
+              <article key={who} className="bg-white p-7">
+                <h3 className="text-[22px] font-light">{who}</h3>
+                <p className="mt-2 min-h-[48px] text-[14.5px] text-ink-soft">{sees}</p>
+                <p className="mt-6 border-l-2 border-lime pl-4 text-[14px] leading-relaxed text-ink">{sample}</p>
+              </article>
+            ))}
+          </div>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <Link href="/journey" className="btn-dark">
+              Walk through the full journey
+            </Link>
+            {DEMO_MODE && (
+              <Link href="/staff" className="btn-quiet">
+                Open the staff workspace
+              </Link>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* help now */}
+      <section className="px-5 py-20 sm:px-8">
+        <div className="mx-auto max-w-page">
+          <CrisisPanel compact />
+        </div>
       </section>
 
       <footer className="bg-ink text-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 sm:px-8 md:flex-row md:items-center md:justify-between">
+        <div className="mx-auto flex max-w-page flex-col gap-6 px-5 py-12 sm:px-8 md:flex-row md:items-center md:justify-between">
           <div>
             <Logo tone="light" />
-            <p className="mt-2 text-[13px] text-white/60">Built for the ServiceNow student-wellbeing challenge, December 2026.</p>
+            <p className="mt-2 text-[13px] text-white/55">Student wellbeing case management. ServiceNow challenge, December 2026.</p>
           </div>
-          <div className="text-[13px]">
-            <p className="font-semibold text-white">Need help right now?</p>
-            <p className="mt-1 text-white/75">
-              {HELPLINES.map((h, i) => (
-                <span key={h.number}>
-                  {h.name}{" "}
-                  <a className="font-semibold text-white underline-offset-2 hover:underline" href={`tel:${h.number.replace(/-/g, "")}`}>
-                    {h.number}
-                  </a>
-                  {i < HELPLINES.length - 1 ? ", " : ""}
-                </span>
-              ))}
-            </p>
-          </div>
+          <nav className="flex flex-wrap gap-6 text-[14px] text-white/80">
+            <Link href="/start" className="hover:text-white">
+              Get support
+            </Link>
+            <Link href="/journey" className="hover:text-white">
+              The journey
+            </Link>
+            <Link href="/staff" className="hover:text-white">
+              Staff sign in
+            </Link>
+          </nav>
         </div>
       </footer>
-    </div>
-  );
-}
-
-function ViewCard({ who, sees, children }: { who: string; sees: string; children: React.ReactNode }) {
-  return (
-    <article className="flex flex-col">
-      <h3 className="text-[19px] font-semibold">{who}</h3>
-      <p className="mt-1 min-h-[42px] text-[14px] text-ink-soft">{sees}</p>
-      <div className="mt-4 flex-1 rounded-lg border border-line bg-mist/60 p-4">{children}</div>
-    </article>
-  );
-}
-
-function Row({ done, children }: { done?: boolean; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className={done ? "h-2 w-2 rounded-full bg-haven" : "h-2 w-2 rounded-full border border-ink-faint"} aria-hidden />
-      <span className={done ? "text-ink" : "text-ink-soft"}>{children}</span>
     </div>
   );
 }

@@ -28,6 +28,13 @@ service cloud.firestore {
       );
       // Nobody can change their own role.
       allow update: if signedIn() && uid() == userId && request.resource.data.role == resource.data.role;
+
+      // Daily mood check-ins: written by the student, readable by them and by Circle Leads
+      // (an early signal for anyone who already has a case). Departments never see them.
+      match /checkins/{day} {
+        allow read: if (signedIn() && uid() == userId) || isLead();
+        allow write: if signedIn() && uid() == userId;
+      }
     }
 
     // ---------- Cases ----------

@@ -1,19 +1,22 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Logo, ErrorNote, friendlyAuthError } from "@/components/ui";
+import { Loader2 } from "lucide-react";
+import { Avatar, Logo, ErrorNote, friendlyAuthError } from "@/components/ui";
 import { joinStaff, signIn } from "@/lib/data";
 import { useAuth, homeFor } from "@/lib/auth";
 import { CIRCLE, DeptId } from "@/lib/constants";
 import { cx } from "@/lib/helpers";
-import { DEMO_MODE, STAFF_CODE } from "@/lib/demo";
+import { DEMO_ACCOUNTS, DEMO_MODE, DemoKey, enterAs, STAFF_CODE } from "@/lib/demo";
 
 export default function Staff() {
   const router = useRouter();
   const { profile, loading } = useAuth();
   const [tab, setTab] = useState<"signin" | "join">("signin");
   const [busy, setBusy] = useState(false);
+  const [entering, setEntering] = useState<DemoKey | null>(null);
   const [error, setError] = useState("");
 
   const [email, setEmail] = useState("");
@@ -48,55 +51,56 @@ export default function Staff() {
     }
   }
 
+  async function enter(k: DemoKey) {
+    setError("");
+    setEntering(k);
+    submitting.current = true;
+    try {
+      router.replace(await enterAs(k));
+    } catch (e: any) {
+      submitting.current = false;
+      setError(e?.message ?? "Couldn't sign in.");
+      setEntering(null);
+    }
+  }
+
+  const staff = DEMO_ACCOUNTS.filter((a) => a.role !== "student");
+
   return (
-    <div className="min-h-screen bg-ink">
-      <header className="mx-auto max-w-5xl px-5 py-5">
+    <div className="min-h-screen bg-white lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <aside className="flex flex-col justify-between bg-forest px-8 py-8 text-white sm:px-12 lg:sticky lg:top-0 lg:h-screen">
         <Logo tone="light" />
-      </header>
-      <main className="mx-auto grid max-w-5xl gap-10 px-5 pb-16 pt-6 lg:grid-cols-[1fr_420px]">
-        <div className="text-white lg:pt-10">
-          <h1 className="text-[38px] font-semibold leading-tight text-white sm:text-[46px]">Staff workspace</h1>
-          <p className="mt-4 max-w-[46ch] text-[16px] leading-relaxed text-white/70">
-            Circle Leads coordinate cases from start to finish. Departments receive clear action cards, never a student&rsquo;s private story.
+        <div className="my-14">
+          <h1 className="max-w-[12ch] text-[44px] text-white sm:text-[56px]">Staff workspace</h1>
+          <p className="mt-5 max-w-[42ch] text-[16px] leading-relaxed text-white/70">
+            Circle Leads coordinate each case from start to finish. Departments receive clear action cards, never a student&rsquo;s private story.
           </p>
-          <dl className="mt-8 grid max-w-md gap-4 text-[14px]">
-            <div className="border-l-2 border-haven pl-4">
+          <dl className="mt-10 space-y-5 text-[14.5px]">
+            <div className="border-l-2 border-lime pl-4">
               <dt className="font-semibold text-white">Circle Lead</dt>
-              <dd className="text-white/65">Sees the parts of a story a student allows, chats with them, sends action cards.</dd>
+              <dd className="text-white/65">Reads the story the student allows, talks with them, sends action cards.</dd>
             </div>
-            <div className="border-l-2 border-white/30 pl-4">
+            <div className="border-l-2 border-white/25 pl-4">
               <dt className="font-semibold text-white">Department</dt>
               <dd className="text-white/65">Sees only the tasks addressed to it, and marks them done.</dd>
             </div>
           </dl>
-          {DEMO_MODE && <a href="/demo" className="mt-8 inline-flex items-center gap-2 rounded border border-white/25 px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-white/10">
-            Just exploring? Enter any role with one click
-          </a>}
         </div>
+        <Link href="/" className="text-[13.5px] text-white/60 hover:text-white">
+          Back to SafeCircle
+        </Link>
+      </aside>
 
-        <div className="rounded-xl bg-paper p-6">
-          <div className="mb-5 grid grid-cols-2 rounded bg-mist p-1" role="tablist">
-            {(["signin", "join"] as const).map((t) => (
-              <button
-                key={t}
-                role="tab"
-                aria-selected={tab === t}
-                onClick={() => {
-                  setTab(t);
-                  setError("");
-                }}
-                className={cx("rounded-sm py-2 text-[14px] font-semibold", tab === t ? "bg-paper text-ink shadow-[0_1px_0_#DCE2DD]" : "text-ink-soft")}
-              >
-                {t === "signin" ? "Sign in" : "Create staff account"}
-              </button>
-            ))}
-          </div>
+      <main className="px-6 py-12 sm:px-12 lg:py-16">
+        <div className="mx-auto max-w-[520px]">
+          <h2 className="display text-[32px]">{tab === "signin" ? "Sign in with your university account" : "Set up a staff account"}</h2>
+          <p className="mt-2 text-ink-soft">{tab === "signin" ? "Use the work email your university gave you." : "You'll need the staff access code from your university's wellbeing office."}</p>
 
-          <form onSubmit={submit} className="space-y-4">
+          <form onSubmit={submit} className="mt-8 space-y-5">
             {tab === "join" && (
               <div>
                 <label htmlFor="name" className="label">
-                  Your name
+                  Full name
                 </label>
                 <input id="name" required className="field" placeholder="e.g. Ms. Anjali Sharma" value={name} onChange={(e) => setName(e.target.value)} />
               </div>
@@ -122,7 +126,6 @@ export default function Staff() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-
             {tab === "join" && (
               <>
                 <fieldset>
@@ -132,11 +135,11 @@ export default function Staff() {
                       <label
                         key={r}
                         className={cx(
-                          "flex cursor-pointer items-center gap-2 rounded border px-3 py-2.5 text-[14px] font-semibold",
-                          role === r ? "border-haven bg-haven-wash text-haven-deep" : "border-line-strong text-ink-soft"
+                          "flex cursor-pointer items-center gap-2 rounded border px-3.5 py-3 text-[14.5px] font-semibold",
+                          role === r ? "border-ink bg-lime" : "border-line-strong"
                         )}
                       >
-                        <input type="radio" name="role" className="accent-haven" checked={role === r} onChange={() => setRole(r)} aria-label={r === "lead" ? "Circle Lead" : "Department"} />
+                        <input type="radio" name="role" className="accent-ink" checked={role === r} onChange={() => setRole(r)} aria-label={r === "lead" ? "Circle Lead" : "Department"} />
                         {r === "lead" ? "Circle Lead" : "Department"}
                       </label>
                     ))}
@@ -160,24 +163,59 @@ export default function Staff() {
                   <label htmlFor="code" className="label">
                     Staff access code
                   </label>
-                  <input id="code" required className="field" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Given by your university" />
+                  <input id="code" required className="field" value={code} onChange={(e) => setCode(e.target.value)} />
                   {DEMO_MODE && STAFF_CODE && (
-                    <p className="mt-1.5 text-[12.5px] text-ink-faint">
-                      Demo mode is on.{" "}
-                      <button type="button" onClick={() => setCode(STAFF_CODE)} className="font-semibold text-haven hover:underline">
-                        Fill in the demo code
-                      </button>
-                    </p>
+                    <button type="button" onClick={() => setCode(STAFF_CODE)} className="link mt-2 text-[13px]">
+                      Fill in the presentation code
+                    </button>
                   )}
                 </div>
               </>
             )}
-
             <ErrorNote>{error}</ErrorNote>
-            <button type="submit" className="btn-primary w-full py-3" disabled={busy}>
+            <button type="submit" className="btn-primary w-full py-3.5" disabled={busy}>
               {busy ? "Please wait…" : tab === "signin" ? "Sign in" : "Create staff account"}
             </button>
           </form>
+          <p className="mt-5 text-[14px] text-ink-soft">
+            {tab === "signin" ? "New to SafeCircle? " : "Already have an account? "}
+            <button
+              className="link"
+              onClick={() => {
+                setTab(tab === "signin" ? "join" : "signin");
+                setError("");
+              }}
+            >
+              {tab === "signin" ? "Set up a staff account" : "Sign in"}
+            </button>
+          </p>
+
+          {DEMO_MODE && (
+            <section className="mt-14 border-t border-line pt-10" aria-labelledby="directory">
+              <h3 id="directory" className="text-[20px] font-medium">
+                Staff directory
+              </h3>
+              <p className="mt-1 text-[14px] text-ink-soft">Presentation mode is on. Choose a staff member to continue as them.</p>
+              <ul className="mt-5 grid gap-px bg-line sm:grid-cols-2">
+                {staff.map((a) => (
+                  <li key={a.key}>
+                    <button
+                      onClick={() => enter(a.key)}
+                      disabled={!!entering}
+                      className="flex h-full w-full items-center gap-3 bg-white px-4 py-4 text-left hover:bg-paper disabled:opacity-60"
+                    >
+                      <Avatar name={a.person} tone={a.role === "lead" ? "lime" : "ink"} size={38} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14.5px] font-semibold">{a.person}</span>
+                        <span className="block truncate text-[12.5px] text-ink-soft">{a.title}</span>
+                      </span>
+                      {entering === a.key && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       </main>
     </div>
