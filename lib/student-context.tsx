@@ -2,7 +2,8 @@
 
 import { createContext, ReactNode, useContext } from "react";
 import { useAuth } from "./auth";
-import { InboxEntry, useInbox, useMyCases } from "./data";
+import { InboxEntry, useInbox, useMyActions, useMyCases } from "./data";
+import { useAutoSync } from "./useAutoSync";
 import { toDate } from "./helpers";
 import type { CaseDoc } from "./types";
 
@@ -24,6 +25,8 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
     cases.map((c) => c.id),
     "student"
   );
+  const { items: actions, loading: aLoading } = useMyActions(profile?.uid);
+  useAutoSync(cases, actions, !loading && !aLoading);
   return <Ctx.Provider value={{ cases, loading, inbox: entries, unread: totalUnread }}>{children}</Ctx.Provider>;
 }
 

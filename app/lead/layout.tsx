@@ -8,6 +8,7 @@ import DashShell from "@/components/DashShell";
 import Toasts, { ToastItem } from "@/components/Toast";
 import { useAuth } from "@/lib/auth";
 import { LeadDataProvider, useHumanQueue, useLeadData } from "@/lib/lead-context";
+import { useAutoSync } from "@/lib/useAutoSync";
 
 export default function LeadLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -27,6 +28,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const known = useRef<Set<string> | null>(null);
 
   const queue = useHumanQueue();
+  useAutoSync(cases, actions, !loading);
 
   // A case newly needing a person pops up as a live alert (high risk, flag, overdue, request).
   useEffect(() => {

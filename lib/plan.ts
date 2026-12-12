@@ -20,7 +20,12 @@ export type TaskKind =
   | "retest"
   | "room_change"
   | "quieter_room"
-  | "fee_instalments";
+  | "fee_instalments"
+  | "scholarship_help"
+  | "medical_checkup"
+  | "revaluation"
+  | "resume_review"
+  | "placement_support";
 
 export interface CatalogTask {
   kind: TaskKind;
@@ -32,6 +37,7 @@ export interface CatalogTask {
 
 export const CATALOG: CatalogTask[] = [
   { kind: "first_session", dept: "counselling", title: "Book a first counselling session", slaHours: 72 },
+  { kind: "medical_checkup", dept: "counselling", title: "Medical check-up at the health center", slaHours: 24 },
   { kind: "priority_session", dept: "counselling", title: "Priority counselling session within 48 hours", slaHours: 24 },
   { kind: "confidential_inquiry", dept: "anti_ragging", title: "Start a confidential inquiry", slaHours: 48 },
   { kind: "increase_checks", dept: "anti_ragging", title: "Increase checks at the reported place and time", slaHours: 24 },
@@ -41,13 +47,17 @@ export const CATALOG: CatalogTask[] = [
   { kind: "retest", dept: "academics", title: "Allow a re-test for missed internals", slaHours: 72 },
   { kind: "room_change", dept: "hostel", title: "Arrange a room change", slaHours: 24 },
   { kind: "quieter_room", dept: "hostel", title: "Move to a quieter floor", slaHours: 72 },
-  { kind: "fee_instalments", dept: "counselling", title: "Connect with accounts for a fee instalment plan", slaHours: 72 },
+  { kind: "fee_instalments", dept: "accounts", title: "Set up a fee instalment plan", slaHours: 72 },
+  { kind: "scholarship_help", dept: "accounts", title: "Help with a scholarship or financial aid application", slaHours: 72 },
+  { kind: "revaluation", dept: "academics", title: "Process a revaluation request", slaHours: 72 },
+  { kind: "resume_review", dept: "placement", title: "Review the student's resume", slaHours: 72 },
+  { kind: "placement_support", dept: "placement", title: "Help with internships and job drives", slaHours: 72 },
 ];
 
 export const catalogByKind = (k: string) => CATALOG.find((c) => c.kind === k);
 
 /** Departments that touch official records only act once the student shares a roll number. */
-export const IDENTITY_GATED: DeptId[] = ["attendance", "academics", "hostel"];
+export const IDENTITY_GATED: DeptId[] = ["attendance", "academics", "hostel", "accounts", "placement"];
 
 /**
  * Dependency rules. Everything else runs in parallel.
@@ -94,7 +104,8 @@ const WORDS: Record<TagId, string[]> = {
   academics: ["marks", "exam", "grade", "assignment", "fail", "backlog", "study", "focus", "internal", "deadline", "lab record", "lab"],
   hostel: ["hostel", "room", "roommate", "warden", "mess", "block"],
   wellbeing: ["stress", "anxious", "anxiety", "sleep", "lonely", "alone", "sad", "panic", "overwhelm", "scared", "afraid", "crying", "depress", "tired", "fever", "sick", "hospital"],
-  money: ["fees", "fee", "money", "scholarship", "loan", "afford", "job", "pay"],
+  money: ["fees", "fee", "money", "scholarship", "loan", "afford", "pay"],
+  career: ["internship", "placement", "resume", "job", "interview", "career"],
 };
 
 export const HIGH_RISK_WORDS = [
@@ -150,8 +161,9 @@ export function ruleBasedPlan(story: string): Plan {
     ]);
   if (tags.includes("academics"))
     add("academics", "You've fallen behind on coursework. Your tutor can give you breathing room.", [{ kind: "extension", note: "Confirm the new date with the student." }]);
-  if (tags.includes("money") && !deps.some((d) => d.tasks.some((x) => x.kind === "fee_instalments")))
-    deps[0].tasks.push({ kind: "fee_instalments", note: "Student mentioned fees." });
+  if (tags.includes("money")) add("accounts", "Money worries make everything harder. Accounts can split fees or help with a scholarship.", [{ kind: "fee_instalments", note: "Student mentioned fees." }]);
+  if (tags.includes("career")) add("placement", "The placement cell can help with your resume and internships.", [{ kind: "resume_review", note: "" }]);
+  if (/(fever|sick|injur|hospital|bleed|faint)/.test(t)) add("counselling", "Your health comes first. The health center can see you quickly.", [{ kind: "medical_checkup", note: "" }]);
 
   const names = deps.map((d) => d.dept.replace("_", "-"));
   return {
@@ -168,8 +180,8 @@ export function ruleBasedPlan(story: string): Plan {
 
 /** Keep only valid catalog tasks and departments; merge duplicates. Applied to every AI answer. */
 export function sanitizePlan(p: any, fallback: Plan): Plan {
-  const validDepts: DeptId[] = ["counselling", "anti_ragging", "attendance", "academics", "hostel"];
-  const validTags: TagId[] = ["ragging", "attendance", "academics", "hostel", "wellbeing", "money"];
+  const validDepts: DeptId[] = ["counselling", "anti_ragging", "attendance", "academics", "hostel", "accounts", "placement"];
+  const validTags: TagId[] = ["ragging", "attendance", "academics", "hostel", "wellbeing", "money", "career"];
   const departments: PlanDept[] = [];
   for (const d of Array.isArray(p?.departments) ? p.departments : []) {
     if (!validDepts.includes(d?.dept)) continue;
@@ -236,5 +248,10 @@ export const OUTCOME_TEMPLATES: Record<TaskKind, string> = {
   retest: "Your re-test is on [date] at [time], [room]. Same syllabus as the original.",
   room_change: "You've been moved to room [room] from today. Your old keys will be collected by the warden, not you.",
   quieter_room: "You're moving to a quieter floor: room [room], from [date].",
+  scholarship_help: "Your scholarship application is submitted. Expected decision by [date].",
+  medical_checkup: "Your check-up is on [day] at [time] at the health center.",
+  revaluation: "Your revaluation for [subject] is registered. Results by [date].",
+  resume_review: "Your resume review is on [day] at [time]. Bring a printed copy.",
+  placement_support: "You are registered for [drive/internship]. Next step: [step] on [date].",
   fee_instalments: "Accounts agreed to split your fees into [n] instalments. The first is due on [date].",
 };

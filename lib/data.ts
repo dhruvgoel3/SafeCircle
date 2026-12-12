@@ -356,7 +356,7 @@ export async function createCaseV2(input: { uid: string; alias: string; story: s
     risk: "low",
     status: "new",
     planStatus: "analysing",
-    consent: { counselling: false, anti_ragging: false, attendance: false, academics: false, hostel: false },
+    consent: { counselling: false, anti_ragging: false, attendance: false, academics: false, hostel: false, accounts: false, placement: false },
     revealed: false,
     identity: null,
     leadUid: null,
@@ -449,6 +449,7 @@ async function createTasks(c: { id: string; studentUid: string; code: string; re
         studentLabel: label,
         createdBy: "SafeCircle AI",
         flagged: false,
+        priority: c.risk === "high" || (c as any).tags?.includes("ragging") ? "high" : "normal",
         createdAt: serverTimestamp(),
       },
     };
@@ -467,7 +468,7 @@ function formatShort(d: Date) {
 /** Student confirms the AI's plan, optionally removing teams. */
 export async function confirmPlan(c: CaseDoc, plan: Plan, removed: string[]) {
   const keep = new Set(plan.departments.map((d) => d.dept).filter((d) => !removed.includes(d)));
-  const consent: Consent = { counselling: false, anti_ragging: false, attendance: false, academics: false, hostel: false };
+  const consent: Consent = { counselling: false, anti_ragging: false, attendance: false, academics: false, hostel: false, accounts: false, placement: false };
   keep.forEach((d) => (consent[d as keyof Consent] = true));
   await updateDoc(doc(db, "cases", c.id), {
     consent,
@@ -530,9 +531,11 @@ export async function completeTask(a: ActionDoc, by: string, outcome = "") {
     ...(outcome ? { outcome } : {}),
     ...(a.acceptedAt ? {} : { acceptedAt: serverTimestamp(), acceptedBy: by }),
   });
+  await trackProgress(a, "done");
   for (const id of a.unblocks ?? []) {
     // The rules only allow this when every dependency of `id` is done; otherwise it stays blocked.
-    await updateDoc(doc(db, "actions", id), { status: "open", blockedReason: null }).catch(() => {});
+    // receivedAt: the handoff time, so FIFO queues treat it as just received.
+    await updateDoc(doc(db, "actions", id), { status: "open", blockedReason: null, receivedAt: serverTimestamp() }).catch(() => {});
   }
 }
 
@@ -603,6 +606,7 @@ export const useThread = (actionId?: string) =>
 /** "I've got this": the student sees who picked up their task. */
 export async function acceptTask(a: ActionDoc, by: string) {
   await updateDoc(doc(db, "actions", a.id), { acceptedAt: serverTimestamp(), acceptedBy: by });
+  await trackProgress(a, "in_progress");
 }
 
 /**
@@ -681,4 +685,100 @@ export async function approveSuggestion(c: CaseDoc, s: ActionDoc, all: ActionDoc
 
 export async function declineSuggestion(s: ActionDoc) {
   await updateDoc(doc(db, "actions", s.id), { status: "cancelled" });
+}
+
+/* =====================================================================
+   Department dashboard: shared case progress, messages, community, reminders, auto-close
+   ===================================================================== */
+
+export interface ProgressItem { dept: string; title: string; status: string }
+export interface CaseProgress {
+  id: string;
+  code: string;
+  studentUid: string;
+  priority: "high" | "normal";
+  depts: string[];
+  items: Record<string, ProgressItem>;
+  closed: boolean;
+  updatedAt: any;
+}
+
+const progressStatus = (a: ActionDoc) => (a.status === "open" && a.acceptedAt ? "in_progress" : a.status);
+
+/** Full rebuild of a case's shared progress (lead and student can read every task of the case). */
+export async function syncProgress(c: CaseDoc, actions: ActionDoc[]) {
+  const mine = actions.filter((a) => a.caseId === c.id && a.status !== "suggested");
+  if (!mine.length) return;
+  const items: Record<string, ProgressItem> = {};
+  mine.forEach((a) => (items[a.id] = { dept: a.department, title: a.title, status: progressStatus(a) }));
+  const live = mine.filter((a) => a.status !== "cancelled");
+  await setDoc(doc(db, "caseProgress", c.id), {
+    code: c.code,
+    studentUid: c.studentUid,
+    priority: c.risk === "high" || c.urgent || c.tags?.includes("ragging") ? "high" : "normal",
+    depts: Array.from(new Set(mine.map((a) => a.department))),
+    items,
+    closed: c.status === "resolved" || (live.length > 0 && live.every((a) => a.status === "done")),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/** A department updates only its own task's line. */
+export async function trackProgress(a: ActionDoc, status: string) {
+  await setDoc(doc(db, "caseProgress", a.caseId), { items: { [a.id]: { dept: a.department, title: a.title, status } }, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+}
+
+export const useDeptProgress = (dept?: string) =>
+  useLive<CaseProgress>(() => (dept ? query(collection(db, "caseProgress"), where("depts", "array-contains", dept)) : null), [dept]);
+
+export const useCaseProgress = (caseId?: string) => useLiveDoc<CaseProgress>(caseId ? ["caseProgress", caseId] : null);
+
+/* Department inbox: automated notices from SafeCircle AI and notes from the wellbeing lead. */
+export interface Notice { id: string; dept: string; from: string; subject: string; text: string; caseCode?: string; actionId?: string; at: any }
+export const useNotices = (dept?: string) =>
+  useLive<Notice>(() => (dept ? query(collection(db, "deptInbox"), where("dept", "==", dept)) : null), [dept]);
+
+export async function sendNotice(n: Omit<Notice, "id" | "at">) {
+  await addDoc(collection(db, "deptInbox"), { ...n, at: serverTimestamp() });
+}
+
+/* Community: one group chat for all departments. */
+export interface CommunityMsg { id: string; dept: string; name: string; text: string; at: any }
+export const useCommunity = () => useLive<CommunityMsg>(() => query(collection(db, "community"), orderBy("at", "asc")), []);
+export async function postCommunity(dept: string, name: string, text: string) {
+  await addDoc(collection(db, "community"), { dept, name, text, at: serverTimestamp() });
+}
+
+/**
+ * SafeCircle AI reminders: a task past its deadline gets one automated message in its department's
+ * inbox, and every department waiting on it is told too. Runs from any staff dashboard.
+ */
+export async function sweepReminders(progress: CaseProgress[], myTasks: ActionDoc[]) {
+  for (const a of myTasks) {
+    if (!isOverdue(a) || (a as any).remindedAt) continue;
+    await updateDoc(doc(db, "actions", a.id), { remindedAt: serverTimestamp() } as any).catch(() => {});
+    const p = progress.find((x) => x.id === a.caseId);
+    await sendNotice({
+      dept: a.department,
+      from: "SafeCircle AI",
+      subject: `Reminder: ${a.title} is overdue`,
+      text: `This task on story ${p?.code ?? ""} passed its deadline (${a.reviewDate}). ${a.unblocks?.length ? "Another department is waiting on it. " : ""}Please complete it as soon as possible or flag it for a human.`,
+      caseCode: p?.code,
+      actionId: a.id,
+    }).catch(() => {});
+  }
+}
+
+/** When every task on a case is done, SafeCircle AI closes it and tells the student. */
+export async function autoClose(cases: CaseDoc[], actions: ActionDoc[]) {
+  for (const c of cases) {
+    if (c.status === "resolved" || c.planStatus !== "confirmed") continue;
+    const live = actions.filter((a) => a.caseId === c.id && a.status !== "cancelled" && a.status !== "suggested");
+    if (!live.length || !live.every((a) => a.status === "done")) continue;
+    await updateDoc(doc(db, "cases", c.id), {
+      status: "resolved",
+      updates: arrayUnion({ at: Timestamp.now(), text: "Every team finished its task, so SafeCircle AI closed your case. You can still write to us any time." }),
+      updatedAt: serverTimestamp(),
+    }).catch(() => {});
+  }
 }

@@ -24,6 +24,8 @@ const dayKey = (hoursAgo: number) => {
 const C = (on: DeptId[]): Consent => ({
   counselling: on.includes("counselling"),
   anti_ragging: on.includes("anti_ragging"),
+  accounts: on.includes("accounts"),
+  placement: on.includes("placement"),
   attendance: on.includes("attendance"),
   academics: on.includes("academics"),
   hostel: on.includes("hostel"),

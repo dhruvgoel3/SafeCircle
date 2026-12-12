@@ -5,105 +5,64 @@ import { BookOpen, Check, Clock, Flag, Fingerprint, Hand, HelpCircle, MessageSqu
 import Thread from "@/components/Thread";
 import { CATALOG, OUTCOME_TEMPLATES, TaskKind } from "@/lib/plan";
 import { useAuth } from "@/lib/auth";
-import { acceptTask, completeTask, flagTask, isOverdue, logAccess, postToThread, readStory, suggestTask, useDeptActions } from "@/lib/data";
+import { acceptTask, completeTask, flagTask, isOverdue, logAccess, postToThread, readStory, suggestTask } from "@/lib/data";
 import { CIRCLE, circleById } from "@/lib/constants";
-import { Badge, Empty, Spinner, Stat } from "@/components/ui";
-import RoleIntro from "@/components/RoleIntro";
-import { cx, formatDate, toDate } from "@/lib/helpers";
+import Link from "next/link";
+import { Badge, Empty, Spinner } from "@/components/ui";
+import { PageHead } from "@/components/DashShell";
+import ViewProgress, { ProgressBar } from "@/components/ViewProgress";
+import { useDeptData } from "@/lib/dept-context";
+import type { CaseProgress } from "@/lib/data";
+import { cx, formatDate, timeAgo, toDate } from "@/lib/helpers";
 import type { ActionDoc } from "@/lib/types";
 
-export default function DeptTasks({ view }: { view: "open" | "waiting" | "done" }) {
+/** New Cases / In Progress: high priority pinned, then first-in first-out. */
+export default function DeptTasks({ view }: { view: "new" | "progress" }) {
   const { profile } = useAuth();
-  const member = circleById(profile?.department ?? "");
-  const { items, loading, error } = useDeptActions(profile?.department);
+  const { tasks, progress, loading } = useDeptData();
+  const t = (a: ActionDoc) => toDate((a as any).receivedAt ?? a.createdAt)?.getTime() ?? 0;
+  const high = (a: ActionDoc) => ((a as any).priority === "high" || progress.find((p) => p.id === a.caseId)?.priority === "high" ? 1 : 0);
+  const list = tasks
+    .filter((a) => (view === "new" ? a.status === "open" && !a.acceptedAt : (a.status === "open" && a.acceptedAt) || a.status === "blocked"))
+    .sort((a, b) => high(b) - high(a) || t(a) - t(b));
 
-  // Most urgent first: overdue, then by deadline.
-  const due = (a: ActionDoc) => toDate(a.dueAt)?.getTime() ?? toDate(a.createdAt)?.getTime() ?? 0;
-  const open = items.filter((a) => a.status === "open").sort((a, b) => due(a) - due(b));
-  const waiting = items.filter((a) => a.status === "blocked").sort((a, b) => due(a) - due(b));
-  const done = items.filter((a) => a.status === "done").sort((a, b) => (toDate(b.doneAt)?.getTime() ?? 0) - (toDate(a.doneAt)?.getTime() ?? 0));
-  const fresh = open.filter((a) => !a.acceptedAt);
-  const working = open.filter((a) => a.acceptedAt);
-  const list = view === "open" ? [...fresh, ...working] : view === "waiting" ? waiting : done;
-  const overdue = open.filter(isOverdue).length;
-  const times = done
-    .map((a) => (toDate(a.doneAt)?.getTime() ?? 0) - (toDate(a.createdAt)?.getTime() ?? 0))
-    .filter((x) => x > 0);
-  const avg = times.length ? times.reduce((s, x) => s + x, 0) / times.length / 3600e3 : null;
-
-  // Each newly seen task is logged once, so the student knows their task reached this team.
   useEffect(() => {
     if (!profile) return;
-    open.forEach((a) => {
+    list.filter((a) => a.status === "open").forEach((a) => {
       const key = `seen-${a.id}-${profile.uid}`;
-      if (typeof window !== "undefined" && !sessionStorage.getItem(key)) {
+      if (!sessionStorage.getItem(key)) {
         sessionStorage.setItem(key, "1");
         logAccess({ caseId: a.caseId, studentUid: a.studentUid, actor: profile, what: `received the task “${a.title}”` });
       }
     });
-  }, [open.length, profile]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [list.length, profile]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (loading) return <Spinner />;
   return (
     <div>
-      {view === "open" && <RoleIntro
-        id={`dept-${profile?.department}`}
-        role="Department"
-        title={member?.access === "story" ? "You act on tasks, and may read a story the student chose to share with you." : "You act on tasks. You never see why: that stays private."}
-        steps={
-          member?.access === "story"
-            ? ["SafeCircle AI turns a student's story into tasks and sends yours here.", "Open their story so they needn't repeat it. They see that you did.", "Press Mark done. Anything waiting on you starts automatically. Stuck? Flag it for a human."]
-            : ["SafeCircle AI turns a student's story into tasks and sends yours here.", "You see the student's name, roll number and the task. Nothing else.", "Press Mark done. Anything waiting on you starts automatically. Stuck? Flag it for a human."]
+      <PageHead
+        eyebrow={circleById(profile?.department ?? "")?.name}
+        title={view === "new" ? "New cases" : "In progress"}
+        help={
+          view === "new"
+            ? "High-priority cases (flagged by SafeCircle AI) are pinned to the top, then oldest first. Accept a task to claim it; flag it if it needs a human."
+            : "Tasks you've accepted, plus tasks waiting on another department. If the other team runs late, SafeCircle AI reminds them automatically."
         }
-      />}
-
-      <header>
-        <p className="eyebrow">{profile?.name}</p>
-        <h1 className="mt-2 text-[40px] sm:text-[50px]">{member?.name ?? "Department"}</h1>
-        <p className="mt-2 max-w-[60ch] text-[15px] text-ink-soft">
-          {member?.access === "story"
-            ? "You'll see a student's story only when they have placed you in their circle."
-            : "You receive tasks only. Students' stories stay private, by design."}
-        </p>
-      </header>
-
-      <dl className="stagger mt-8 grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
-        <Stat label="New, to accept" value={fresh.length} />
-        <Stat label="In progress" value={working.length} />
-        <Stat label="Overdue" value={overdue} />
-        <Stat label="Average time to done" value={avg === null ? "–" : avg < 1 ? `${Math.round(avg * 60)} min` : `${avg.toFixed(1)} h`} />
-      </dl>
-
-      <div className="mt-10">
-        <h2 className="mb-1 text-[20px] font-medium">{view === "open" ? "To do" : view === "waiting" ? "Waiting to start" : "Completed"}</h2>
-        <p className="mb-5 text-[14px] text-ink-soft">
-          {view === "open"
-            ? "New tasks first: accept them so the student sees someone has it. Then by deadline. Overdue tasks escalate to the wellbeing lead automatically."
-            : view === "waiting"
-              ? "These start by themselves when the task they depend on is done, or when the student shares their roll number. Nothing to do yet."
-              : "Everything your team has finished."}
-        </p>
-        {loading ? (
-          <Spinner />
-        ) : error ? (
-          <p className="text-alarm">{error}</p>
-        ) : list.length === 0 ? (
-          <Empty
-            title={view === "open" ? "Nothing to do right now" : view === "waiting" ? "Nothing waiting" : "Nothing completed yet"}
-            body={view === "open" ? "When SafeCircle AI sends your team a task, it appears here instantly." : view === "waiting" ? "Tasks that depend on another team show up here first." : "Tasks you mark as done will be listed here."}
-          />
-        ) : (
-          <ul key={view} className="stagger space-y-px bg-line">
-            {list.map((a) => (
-              <TaskCard key={a.id} a={a} canReadStory={member?.access === "story"} />
-            ))}
-          </ul>
-        )}
-      </div>
+      />
+      {list.length === 0 ? (
+        <Empty title={view === "new" ? "No new cases" : "Nothing in progress"} body={view === "new" ? "New tasks from SafeCircle AI appear here instantly." : "Accept a new case to start working on it."} />
+      ) : (
+        <ul className="stagger space-y-3">
+          {list.map((a) => (
+            <TaskCard key={a.id} a={a} canReadStory={circleById(profile?.department ?? "")?.access === "story"} p={progress.find((x) => x.id === a.caseId)} high={!!high(a)} />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
-function TaskCard({ a, canReadStory }: { a: ActionDoc; canReadStory: boolean }) {
+export function TaskCard({ a, canReadStory, p, high }: { a: ActionDoc; canReadStory: boolean; p?: CaseProgress; high?: boolean }) {
   const { profile } = useAuth();
   const member = circleById(profile?.department ?? "");
   const me = profile?.name ?? "Department";
@@ -171,7 +130,12 @@ function TaskCard({ a, canReadStory }: { a: ActionDoc; canReadStory: boolean }) 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[13px] font-semibold tracking-airy text-ink-soft">{a.studentLabel}</p>
+            {high && <Badge tone="urgent">High priority</Badge>}
+            <Link href={`/dept/story/${a.caseId}`} className="text-[13px] font-semibold underline underline-offset-4">
+              Story {p?.code ?? "details"}
+            </Link>
+            <p className="text-[13px] font-semibold tracking-airy text-ink-soft">{a.studentLabel.includes("sealed") ? "Anonymous student" : a.studentLabel}</p>
+            <span className="text-[12.5px] text-ink-faint">{timeAgo((a as any).receivedAt ?? a.createdAt)}</span>
             {late && <Badge tone="urgent">Overdue, escalated</Badge>}
             {a.flagged && <Badge tone="attention">Flagged for a human</Badge>}
             {a.waitingOnStudent && <Badge tone="sealed">Waiting for the student&rsquo;s reply</Badge>}
@@ -205,6 +169,12 @@ function TaskCard({ a, canReadStory }: { a: ActionDoc; canReadStory: boolean }) 
         {a.status === "done" && <Badge tone="good">Done {formatDate(a.doneAt)}</Badge>}
       </div>
 
+      {a.acceptedAt && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <ProgressBar p={p} />
+          <ViewProgress p={p} myDept={a.department} />
+        </div>
+      )}
       {a.status !== "blocked" && (
         <ol className="mt-5 grid grid-cols-4 gap-1.5" aria-label="Task progress">
           {["Received", "Accepted", "In progress", "Done"].map((l, i) => (

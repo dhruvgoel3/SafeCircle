@@ -21,7 +21,7 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/config/limits)
         ? get(/databases/$(database)/documents/config/limits).data.newCaseHours : 24;
     }
-    function gated(dept) { return dept in ['attendance', 'academics', 'hostel']; }
+    function gated(dept) { return dept in ['attendance', 'academics', 'hostel', 'accounts', 'placement']; }
     // Every task this one waits for is done (plans keep at most 3 dependencies per task).
     function depsDone(deps) {
       return deps.size() == 0 || (
@@ -95,7 +95,7 @@ service cloud.firestore {
         && (resource.data.revealed == false || request.resource.data.revealed == true)
         && (resource.data.get('risk', 'low') != 'high' || request.resource.data.get('risk', 'low') == 'high')
         && (resource.data.get('urgent', false) == false || request.resource.data.get('urgent', false) == true)
-        && (request.resource.data.status == resource.data.status || (resource.data.status == 'new' && request.resource.data.status == 'active'))
+        && (request.resource.data.status == resource.data.status || (resource.data.status == 'new' && request.resource.data.status == 'active') || (resource.data.status == 'active' && request.resource.data.status == 'resolved'))
         && request.resource.data.get('leadUid', null) == resource.data.get('leadUid', null)
       );
 
@@ -154,7 +154,7 @@ service cloud.firestore {
           && resource.data.status in ['open', 'done']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'status', 'doneAt', 'doneBy', 'flagged', 'flagReason', 'flaggedBy', 'flaggedAt',
-            'acceptedAt', 'acceptedBy', 'outcome', 'waitingOnStudent', 'lastUpdate', 'lastUpdateAt'
+            'acceptedAt', 'acceptedBy', 'outcome', 'waitingOnStudent', 'lastUpdate', 'lastUpdateAt', 'remindedAt'
           ])
           && request.resource.data.status in ['open', 'done']
         )
@@ -164,7 +164,7 @@ service cloud.firestore {
           isStaff()
           && resource.data.status == 'blocked'
           && request.resource.data.status == 'open'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'blockedReason'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'blockedReason', 'receivedAt'])
           && canOpen(request.resource.data)
         )
         // The student: relabel tasks after sharing identity, answer a department (clears "waiting on you"),
@@ -216,6 +216,28 @@ service cloud.firestore {
           || (signedIn() && actionDoc(actionId).studentUid == uid() && request.resource.data.from == 'student')
           || (isLead() && request.resource.data.from == 'lead');
       }
+    }
+
+    // ---------- Shared case progress (no story, no names): which teams, which tasks, what status.
+    // Readable by the departments on the case, the wellbeing lead and the student.
+    match /caseProgress/{caseId} {
+      allow read: if isLead()
+        || (signedIn() && resource.data.studentUid == uid())
+        || (isDept() && me().department in resource.data.depts);
+      allow create, update: if isStaff()
+        || (signedIn() && request.resource.data.studentUid == uid());
+    }
+
+    // ---------- Department inbox: notices from SafeCircle AI (sent from any staff session) and the lead.
+    match /deptInbox/{id} {
+      allow read: if isLead() || (isDept() && resource.data.dept == me().department);
+      allow create: if isStaff();
+    }
+
+    // ---------- Community: one group chat across all departments.
+    match /community/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.dept == me().get('department', 'lead');
     }
 
     // ---------- Server-only configuration ----------

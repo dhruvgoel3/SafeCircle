@@ -1,17 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { CheckCheck, Hourglass, ListChecks } from "lucide-react";
+import { Inbox, LayoutGrid, ListChecks, Loader, MessageSquare, Users } from "lucide-react";
 import RoleGuard from "@/components/RoleGuard";
 import DashShell from "@/components/DashShell";
 import { useAuth } from "@/lib/auth";
-import { useDeptActions } from "@/lib/data";
+import { DeptDataProvider, useDeptData } from "@/lib/dept-context";
 import { circleById } from "@/lib/constants";
 
 export default function DeptLayout({ children }: { children: React.ReactNode }) {
   return (
     <RoleGuard role="dept">
-      <Shell>{children}</Shell>
+      <DeptDataProvider>
+        <Shell>{children}</Shell>
+      </DeptDataProvider>
     </RoleGuard>
   );
 }
@@ -19,10 +21,11 @@ export default function DeptLayout({ children }: { children: React.ReactNode }) 
 function Shell({ children }: { children: React.ReactNode }) {
   const { profile, logout } = useAuth();
   const router = useRouter();
-  const { items } = useDeptActions(profile?.department);
-  const open = items.filter((a) => a.status === "open").length;
-  const waiting = items.filter((a) => a.status === "blocked").length;
-  const done = items.filter((a) => a.status === "done").length;
+  const { tasks, progress, notices } = useDeptData();
+  const fresh = tasks.filter((a) => a.status === "open" && !a.acceptedAt).length;
+  const working = tasks.filter((a) => (a.status === "open" && a.acceptedAt) || a.status === "blocked").length;
+  const pending = progress.filter((p) => !p.closed).length;
+  const unread = tasks.filter((a) => a.lastUpdate && !a.waitingOnStudent && a.status !== "done").length + notices.length;
   return (
     <DashShell
       tone="staff"
@@ -33,9 +36,12 @@ function Shell({ children }: { children: React.ReactNode }) {
         router.replace("/staff");
       }}
       nav={[
-        { href: "/dept", label: "To do", icon: ListChecks, badge: open, exact: true },
-        { href: "/dept/waiting", label: "Waiting to start", icon: Hourglass, badge: waiting },
-        { href: "/dept/done", label: "Completed", icon: CheckCheck, badge: done },
+        { href: "/dept", label: "Overview", icon: LayoutGrid, exact: true },
+        { href: "/dept/new", label: "New cases", icon: Inbox, badge: fresh, also: ["/dept/story/"] },
+        { href: "/dept/progress", label: "In progress", icon: Loader, badge: working },
+        { href: "/dept/pending", label: "General pending", icon: ListChecks, badge: pending },
+        { href: "/dept/messages", label: "Messages", icon: MessageSquare, badge: unread },
+        { href: "/dept/community", label: "Communities", icon: Users },
       ]}
     >
       {children}

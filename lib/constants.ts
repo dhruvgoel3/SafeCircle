@@ -1,5 +1,5 @@
-export type DeptId = "counselling" | "anti_ragging" | "attendance" | "academics" | "hostel";
-export type TagId = "ragging" | "attendance" | "academics" | "hostel" | "wellbeing" | "money";
+export type DeptId = "counselling" | "anti_ragging" | "attendance" | "academics" | "hostel" | "accounts" | "placement";
+export type TagId = "ragging" | "attendance" | "academics" | "hostel" | "wellbeing" | "money" | "career";
 
 export type Access = "story" | "action";
 
@@ -16,8 +16,8 @@ export interface CircleMember {
 export const CIRCLE: CircleMember[] = [
   {
     id: "counselling",
-    name: "Counselling centre",
-    short: "Counselling",
+    name: "Medical and Health Center",
+    short: "Medical",
     access: "story",
     needsIdentity: false,
     sees: "Can read your story, so you don't have to repeat it in your first session.",
@@ -25,7 +25,7 @@ export const CIRCLE: CircleMember[] = [
   },
   {
     id: "anti_ragging",
-    name: "Anti-ragging committee",
+    name: "Anti-Ragging Committee",
     short: "Anti-ragging",
     access: "story",
     needsIdentity: false,
@@ -34,8 +34,8 @@ export const CIRCLE: CircleMember[] = [
   },
   {
     id: "attendance",
-    name: "Attendance office",
-    short: "Attendance",
+    name: "Academic Affairs and Dean's Office",
+    short: "Academic",
     access: "action",
     needsIdentity: true,
     sees: "Never sees your story. Only gets a task like “hold the attendance penalty”.",
@@ -43,8 +43,8 @@ export const CIRCLE: CircleMember[] = [
   },
   {
     id: "academics",
-    name: "Your tutor",
-    short: "Tutor",
+    name: "Examination and Records Cell",
+    short: "Exams",
     access: "action",
     needsIdentity: true,
     sees: "Never sees your story. Only gets a task like “give a deadline extension”.",
@@ -52,18 +52,37 @@ export const CIRCLE: CircleMember[] = [
   },
   {
     id: "hostel",
-    name: "Hostel warden",
+    name: "Student Welfare and Hostel Affairs",
     short: "Hostel",
     access: "action",
     needsIdentity: true,
     sees: "Never sees your story. Only gets a task like “arrange a room change”.",
     templates: ["Arrange a room change", "Assign a quieter floor"],
   },
+  {
+    id: "accounts",
+    name: "Accounts and Scholarship Office",
+    short: "Accounts",
+    access: "action",
+    needsIdentity: true,
+    sees: "Never sees your story. Only gets a task like “set up a fee instalment plan”.",
+    templates: ["Set up a fee instalment plan", "Help with a scholarship application"],
+  },
+  {
+    id: "placement",
+    name: "Training and Placement Cell",
+    short: "Placement",
+    access: "action",
+    needsIdentity: true,
+    sees: "Never sees your story. Only gets a task like “review the student's resume”.",
+    templates: ["Review the student's resume", "Help with internships and job drives"],
+  },
 ];
 
 export const circleById = (id: string) => CIRCLE.find((m) => m.id === id);
 
 export const TAGS: Record<TagId, { label: string; words: string[]; suggests: DeptId }> = {
+  career: { label: "Career", words: ["internship", "placement", "resume", "job", "interview"], suggests: "placement" },
   ragging: {
     label: "Ragging",
     words: ["ragging", "ragged", "senior", "seniors", "bully", "bullied", "bullying", "harass", "threaten", "humiliat", "beat me", "forced me"],

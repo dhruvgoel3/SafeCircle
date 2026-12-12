@@ -8,7 +8,7 @@ import { CountUp, Reveal } from "@/components/Motion";
 import { useAuth, homeFor } from "@/lib/auth";
 import { DEMO_MODE } from "@/lib/demo";
 
-const demoConsent = { counselling: true, anti_ragging: true, attendance: true, academics: false, hostel: false };
+const demoConsent = { accounts: false, placement: false, counselling: true, anti_ragging: true, attendance: true, academics: false, hostel: false };
 
 export default function Landing() {
   const { profile } = useAuth();

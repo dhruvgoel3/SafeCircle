@@ -1,7 +1,10 @@
 "use client";
 
-import DeptTasks from "@/components/DeptTasks";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default function DeptDone() {
-  return <DeptTasks view="done" />;
+export default function P() {
+  const r = useRouter();
+  useEffect(() => r.replace("/dept/progress"), [r]);
+  return null;
 }

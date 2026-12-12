@@ -36,7 +36,7 @@ ${CATALOG.map((c) => `  ${c.kind} → ${c.dept}: ${c.title}`).join("\n")}
 - "note" is practical context FOR the team. Never include story details, names or anything sensitive in a note.
 - risk: "high" if there is any sign of self-harm, suicide, violence, threats, or the student being unsafe right now; "medium" for ongoing ragging or harassment; otherwise "low".
 - summary: 2–3 short sentences TO the student explaining how their story will be handled. If risk is high, say a human wellbeing lead has been alerted right away.
-- tags from: ragging, attendance, academics, hostel, wellbeing, money.
+- tags from: ragging, attendance, academics, hostel, wellbeing, money, career.
 Respond with JSON only.`;
 
 const SCHEMA = {
@@ -45,13 +45,13 @@ const SCHEMA = {
     summary: { type: "STRING" },
     risk: { type: "STRING", enum: ["low", "medium", "high"] },
     riskReason: { type: "STRING" },
-    tags: { type: "ARRAY", items: { type: "STRING", enum: ["ragging", "attendance", "academics", "hostel", "wellbeing", "money"] } },
+    tags: { type: "ARRAY", items: { type: "STRING", enum: ["ragging", "attendance", "academics", "hostel", "wellbeing", "money", "career"] } },
     departments: {
       type: "ARRAY",
       items: {
         type: "OBJECT",
         properties: {
-          dept: { type: "STRING", enum: ["counselling", "anti_ragging", "attendance", "academics", "hostel"] },
+          dept: { type: "STRING", enum: ["counselling", "anti_ragging", "attendance", "academics", "hostel", "accounts", "placement"] },
           reason: { type: "STRING" },
           tasks: {
             type: "ARRAY",
