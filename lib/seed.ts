@@ -217,6 +217,28 @@ export const SEED: SeedCase[] = [
     ],
     moods: [1, 2, 2, 2],
   },
+  {
+    key: "s7",
+    alias: "Steady Pine",
+    code: "SC-SP8D",
+    createdH: 30,
+    title: "My scholarship was cut and I'm scared I'll miss placements",
+    story:
+      "My scholarship was cut this semester after a paperwork mistake and my family can't pay the full fee. I'm in final year and placements start next month, but I'm so stressed I haven't even updated my resume. I can't sleep and I don't know who to ask.",
+    tags: ["money", "career", "wellbeing"],
+    risk: "low",
+    riskReason: "No immediate danger described.",
+    summary: "We turned your story into 3 tasks across 3 teams. All of them started straight away, in parallel.",
+    consent: C(["accounts", "placement", "counselling"]),
+    identity: { name: "Kavya Reddy", roll: "2119", program: "B.Tech ECE, 4th year", h: 29.9 },
+    messages: [],
+    actions: [
+      { key: "a", dept: "accounts", kind: "scholarship_help", reason: "A paperwork mistake shouldn't cost you your scholarship. Accounts can fix it.", note: "Scholarship cut this semester; check the paperwork.", h: 29.8, dueInH: 40, acceptH: 26, ask: { h: 20, text: "Could you upload or bring your last scholarship letter? We think the income certificate was the problem." } },
+      { key: "p", dept: "placement", kind: "resume_review", reason: "Placements start next month. The cell can get your resume ready in one session.", note: "Final year, ECE.", h: 29.8, dueInH: 42 },
+      { key: "c", dept: "counselling", kind: "first_session", reason: "Months of money stress is exhausting. Talking helps.", h: 29.8, doneH: 8, dueInH: -2, acceptH: 25, outcome: "First session done on 12 Dec. Next one is on 19 Dec at 5 pm." },
+    ],
+    moods: [2, 2, 3],
+  },
 ];
 
 async function asSeedStudent(i: string) {
@@ -322,6 +344,7 @@ export async function seedDemoData(log: (s: string) => void) {
     const firstRun = already.empty;
     const lastH = Math.min(...[...s.messages.map((m) => m.h), ...s.actions.map((a) => a.doneH ?? a.h), s.resolvedH ?? 9999]);
     await updateDoc(doc(db, "cases", caseId), {
+      consent: s.consent,
       ...(s.leadTakesH !== undefined ? { leadUid, leadName, firstContactAt: ago(s.leadTakesH) } : {}),
       status: s.resolvedH !== undefined ? "resolved" : "active",
       updatedAt: ago(lastH),

@@ -15,9 +15,9 @@ const INNOVATIONS = [
   ["Parallel, with smart dependencies", "Independent tasks start at once. Only meaningful ones wait: the anti-ragging inquiry waits for the room change; absences are condoned on the counsellor's note. Done unlocks the next task automatically."],
   ["Human in the loop", "No coordinator bottleneck. The wellbeing lead only sees cases that need a person: high risk, a department flag, an overdue task, or the student asking."],
   ["Add what I missed", "New details go into the same case. The AI updates only the part of the plan that changes. One new case a day keeps queues fair; additions and emergency help are never limited."],
-  ["Anonymous or verified", "Start with nothing, or with email and roll number. Record teams (attendance, tutor, hostel) wait for the roll number; everything else starts anyway."],
+  ["Anonymous or verified", "Start with nothing, or with email and roll number. Record teams (academic affairs, exams, hostel, accounts, placement) wait for the roll number; everything else starts anyway."],
   ["Departments that talk", "Each task is a workspace: accept it, post progress, ask the student a question, suggest another team, close it with a note the student reads. No email chains, no repeating."],
-  ["Tasks, not secrets", "Attendance, tutor and hostel get a task, never the story. Every view is logged in the student's “Who viewed”. All of it is enforced by database rules, not just hidden on screen."],
+  ["Tasks, not secrets", "Record teams get a task, never the story. Every view is logged in the student's “Who viewed”. All of it is enforced by database rules, not just hidden on screen."],
 ];
 
 const STEPS: { who: DemoKey; title: string; happens: string; innovation: string; solves: string; go: string }[] = [
@@ -55,7 +55,7 @@ const STEPS: { who: DemoKey; title: string; happens: string; innovation: string;
   },
   {
     who: "hostel",
-    title: "The warden moves him, and the inquiry unlocks",
+    title: "Hostel affairs moves him, and the inquiry unlocks",
     happens: "Mr. Harish Singh arranges a room change and presses Mark done. The anti-ragging inquiry that was waiting on it starts by itself.",
     innovation: "Parallel, with smart dependencies",
     solves: "Cases never sit idle between teams waiting for someone to pass them on.",
@@ -64,7 +64,7 @@ const STEPS: { who: DemoKey; title: string; happens: string; innovation: string;
   {
     who: "student",
     title: "He adds what he missed",
-    happens: "“I also missed two internals.” SafeCircle AI adds one new task for his tutor to the same case. The other tasks don't change.",
+    happens: "“I also missed two internals.” SafeCircle AI adds one new task for the Examination and Records Cell to the same case. The other tasks don't change.",
     innovation: "Add what I missed",
     solves: "One living case instead of a new ticket every time something changes.",
     go: "/student",
@@ -72,7 +72,7 @@ const STEPS: { who: DemoKey; title: string; happens: string; innovation: string;
   {
     who: "attendance",
     title: "He shares his roll number; attendance acts",
-    happens: "Feeling safer, Dhruv shares his roll number on this case. The waiting attendance task opens. Mr. Suresh Kumar sees only the roll number and the task, and presses Mark done.",
+    happens: "Feeling safer, Dhruv shares his roll number on this case. The waiting Academic Affairs task opens. Mr. Suresh Kumar sees only the roll number and the task, and presses Mark done.",
     innovation: "Tasks, not secrets",
     solves: "Dhruv isn't penalised for attendance, and his story never spreads.",
     go: "/dept",
@@ -267,11 +267,11 @@ export default function Journey() {
               </li>
             ))}
             <li className="flex flex-col justify-between bg-forest p-7 text-white">
-              <p className="text-[15px] text-white/80">Try it: open the counselling centre, accept a task, ask the student a question, then answer it as the student.</p>
+              <p className="text-[15px] text-white/80">Try it: open the Medical and Health Center, accept a task, ask the student a question, then answer it as the student.</p>
               {DEMO_MODE && (
                 <button className="btn-primary mt-6" onClick={() => go("counselling", "/dept", "dept-try")} disabled={!!busy}>
                   {busy === "dept-try" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-                  Open the counselling centre
+                  Open the Medical and Health Center
                 </button>
               )}
             </li>
@@ -313,7 +313,7 @@ export default function Journey() {
                   <th className="py-4 pr-4 font-semibold">Student</th>
                   <th className="py-4 pr-4 font-semibold">Wellbeing lead</th>
                   <th className="py-4 pr-4 font-semibold">Counselling, anti-ragging</th>
-                  <th className="py-4 font-semibold">Attendance, tutor, hostel</th>
+                  <th className="py-4 font-semibold">Record teams</th>
                 </tr>
               </thead>
               <tbody>

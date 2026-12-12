@@ -96,7 +96,7 @@ export default function Landing() {
               <ol className="stagger mt-6 space-y-4">
                 {[
                   ["Plan confirmed by you", "3 tasks sent in parallel, 40 seconds after writing", true],
-                  ["Attendance office: hold penalty", "Done, the same day", true],
+                  ["Academic Affairs: hold penalty", "Done, the same day", true],
                   ["Counselling: first session", "In progress, due Monday", false],
                   ["Anti-ragging: confidential inquiry", "Starts after your room change", false],
                 ].map(([t, d, done]) => (
